@@ -10,11 +10,12 @@ Exposes:
 - flake.nixosModules."common/options" (options.mod."feat/system/firewall")
 - flake.nixosModules."feat/system/firewall"
 */
-{...}: let
+{lib, ...}: let
   moduleName = "feat/system/firewall";
   sandboxTable = "service-sandbox";
+  rules = import ./_lib/rules.nix {inherit lib;};
 in {
-  flake.nixosModules."common/options" = {lib, ...}: {
+  flake.nixosModules."common/options" = {...}: {
     options.mod.${moduleName} = {
       allowPing = lib.mkOption {
         type = lib.types.bool;
@@ -36,17 +37,15 @@ in {
 
   flake.nixosModules.${moduleName} = {
     config,
-    lib,
     pkgs,
     ...
   }: let
     cfg = config.mod.${moduleName};
     fwCfg = config.mod."common/firewall";
-    compiled = import ./_rules.nix {
-      inherit fwCfg lib;
+    egress = rules.compileEgress {
+      inherit fwCfg;
       inherit (cfg) logRejectedEgress;
     };
-    sandboxRulesFile = pkgs.replaceVars ./service-sandbox.nft compiled.sandboxTemplateVars;
   in {
     mod = {
       meta.imported = [moduleName];
@@ -54,9 +53,11 @@ in {
     };
 
     networking = lib.mkIf (!config.boot.isContainer) {
-      nftables = {
+      nftables = let
+        sandboxRulesFile = pkgs.replaceVars ./service-sandbox.nft egress.sandboxTemplateVars;
+      in {
         enable = lib.mkDefault true;
-        tables = lib.mkIf compiled.hasEgress {
+        tables = lib.mkIf egress.hasEgress {
           ${sandboxTable} = {
             family = "inet";
             content = ''
@@ -66,21 +67,24 @@ in {
         };
       };
 
-      firewall = {
+      firewall = let
+        ingress = rules.compileIngress fwCfg;
+        extraForwardRules = rules.compileForward fwCfg;
+      in {
         enable = lib.mkDefault true;
         allowPing = lib.mkDefault cfg.allowPing;
         logRefusedConnections = lib.mkDefault cfg.logRefusedConnections;
-        allowedTCPPorts = compiled.publicPorts.tcp;
-        allowedUDPPorts = compiled.publicPorts.udp;
-        allowedTCPPortRanges = compiled.publicPorts.tcpRanges;
-        allowedUDPPortRanges = compiled.publicPorts.udpRanges;
-        extraInputRules = lib.mkIf (compiled.extraInputRules != "") compiled.extraInputRules;
+        allowedTCPPorts = ingress.publicPorts.tcp;
+        allowedUDPPorts = ingress.publicPorts.udp;
+        allowedTCPPortRanges = ingress.publicPorts.tcpRanges;
+        allowedUDPPortRanges = ingress.publicPorts.udpRanges;
+        extraInputRules = lib.mkIf (ingress.extraInputRules != "") ingress.extraInputRules;
         filterForward = lib.mkIf fwCfg.forward.enable (lib.mkDefault true);
-        extraForwardRules = lib.mkIf (compiled.extraForwardRules != "") compiled.extraForwardRules;
+        extraForwardRules = lib.mkIf (extraForwardRules != "") extraForwardRules;
       };
     };
 
-    systemd.services = lib.mkIf (!config.boot.isContainer && compiled.hasEgress) (
+    systemd.services = lib.mkIf (!config.boot.isContainer && egress.hasEgress) (
       lib.foldl' (
         acc: entry:
           acc
@@ -91,7 +95,7 @@ in {
             serviceConfig.NFTSet = ["user:inet:${sandboxTable}:${entry.setName}"];
           })
       ) {}
-      compiled.egressEntries
+      egress.entries
     );
   };
 }

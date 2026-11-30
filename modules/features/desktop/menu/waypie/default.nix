@@ -8,7 +8,7 @@ Exposes:
 - flake.homeModules."feat/desktop/menu/waypie":
 - local package: "nix run '.#pkg:waypie'"
 */
-{...}: let
+{self, ...}: let
   moduleName = "feat/desktop/menu/waypie";
 in {
   flake.homeModules.${moduleName} = {
@@ -16,7 +16,7 @@ in {
     pkgs,
     ...
   }: let
-    pkg = pkgs.callPackage ./_package.nix {};
+    pkg = self.packages.${pkgs.stdenv.hostPlatform.system}."pkg:waypie";
   in {
     mod.meta.imported = [moduleName];
     home.packages = [pkg];
@@ -33,6 +33,6 @@ in {
   };
 
   perSystem = {pkgs, ...}: {
-    packages."pkg:waypie" = pkgs.callPackage ./_package.nix {};
+    packages."pkg:waypie" = pkgs.callPackage ./_pkgs/waypie.nix {};
   };
 }

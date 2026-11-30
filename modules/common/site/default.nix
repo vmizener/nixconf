@@ -13,7 +13,7 @@ Declares `options.site.meta` consumer-flake file layout pointers (`config.toml`,
   ...
 }: let
   siteMeta = config.site.meta;
-  toml = import ./_toml.nix {inherit lib;};
+  toml = import ./_lib/toml.nix {inherit lib;};
   loaded = toml.loadTomlFiles {
     files = siteMeta.configFiles;
     optSet = removeAttrs options.site ["meta" "ssh"];

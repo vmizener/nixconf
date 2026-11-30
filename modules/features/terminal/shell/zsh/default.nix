@@ -13,6 +13,10 @@ Exposes:
 {...}: let
   moduleName = "feat/terminal/shell/zsh";
 in {
+  imports = [
+    ./_parts/aliases.nix
+  ];
+
   flake.homeModules."common/options" = {lib, ...}: {
     options.mod.${moduleName} = {
       extraConfig = lib.mkOption {
@@ -28,12 +32,7 @@ in {
     osConfig ? null,
     pkgs,
     ...
-  }: let
-    cfg = config.mod.${moduleName};
-
-    hmSessionVars = "${config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh";
-    hmNixProfile = "${config.home.profileDirectory}/etc/profile.d/nix.sh";
-  in {
+  }: {
     mod = {
       meta = {
         imported = [moduleName];
@@ -45,7 +44,9 @@ in {
         cmd = ["${config.home.profileDirectory}/bin/zsh"];
       };
     };
-    programs.zsh = {
+    programs.zsh = let
+      hmNixProfile = "${config.home.profileDirectory}/etc/profile.d/nix.sh";
+    in {
       enable = true;
       dotDir = "${config.xdg.configHome}/zsh";
       defaultKeymap = "viins";
@@ -85,33 +86,34 @@ in {
       envExtra = ''
         [[ -f "${hmNixProfile}" ]] && source "${hmNixProfile}"
       '';
-      initContent = lib.mkMerge [
-        (lib.mkOrder 500 ''
-          [[ -f "${hmSessionVars}" ]] && source "${hmSessionVars}"
-          [[ -f "${hmNixProfile}" ]] && source "${hmNixProfile}"
-        '')
-        # Pre-export direnv before Powerlevel10k instant prompt (`mkOrder 550`) so
-        # `.envrc` output doesn't trigger p10k console-output warnings.
-        (lib.mkIf (config.programs.direnv.enable && config.programs.direnv.enableZshIntegration) (
-          lib.mkOrder 545 ''
-            emulate zsh -c "$(${lib.getExe config.programs.direnv.package} export zsh)"
-          ''
-        ))
-        (lib.mkOrder 550 "source ${pkgs.replaceVars ./zshrc {
-          ALIASES = lib.concatStringsSep "\n" (import ./_aliases.nix {
-            inherit config lib;
-            installed = config.home.packages ++ lib.optionals (osConfig != null) osConfig.environment.systemPackages;
-          });
-          EXTRA_CONFIG = lib.concatStringsSep "\n" cfg.extraConfig;
-          FZF_HISTORY_SEARCH = "${pkgs.zsh-fzf-history-search}/share/zsh-fzf-history-search/zsh-fzf-history-search.plugin.zsh";
-          FZF_TAB =
-            if osConfig != null
-            then "${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh"
-            else "${pkgs.zsh-fzf-tab.src}/fzf-tab.plugin.zsh";
-          P10K_CONFIG = "${./p10k.zsh}";
-          P10K_THEME = "${pkgs.zsh-powerlevel10k}/share/zsh-powerlevel10k/powerlevel10k.zsh-theme";
-        }}")
-      ];
+      initContent = let
+        hmSessionVars = "${config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh";
+      in
+        lib.mkMerge [
+          (lib.mkOrder 500 ''
+            [[ -f "${hmSessionVars}" ]] && source "${hmSessionVars}"
+            [[ -f "${hmNixProfile}" ]] && source "${hmNixProfile}"
+          '')
+          # Pre-export direnv before Powerlevel10k instant prompt (`mkOrder 550`) so
+          # `.envrc` output doesn't trigger p10k console-output warnings.
+          (lib.mkIf (config.programs.direnv.enable && config.programs.direnv.enableZshIntegration) (
+            lib.mkOrder 545 ''
+              emulate zsh -c "$(${lib.getExe config.programs.direnv.package} export zsh)"
+            ''
+          ))
+          (lib.mkOrder 550 "source ${pkgs.replaceVars ./zshrc {
+            FZF_HISTORY_SEARCH = "${pkgs.zsh-fzf-history-search}/share/zsh-fzf-history-search/zsh-fzf-history-search.plugin.zsh";
+            FZF_TAB =
+              if osConfig != null
+              then "${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh"
+              else "${pkgs.zsh-fzf-tab.src}/fzf-tab.plugin.zsh";
+            P10K_CONFIG = "${./p10k.zsh}";
+            P10K_THEME = "${pkgs.zsh-powerlevel10k}/share/zsh-powerlevel10k/powerlevel10k.zsh-theme";
+          }}")
+          (lib.mkIf (config.mod.${moduleName}.extraConfig != []) (
+            lib.mkAfter (lib.concatStringsSep "\n" config.mod.${moduleName}.extraConfig)
+          ))
+        ];
     };
     home = {
       packages = with pkgs; [

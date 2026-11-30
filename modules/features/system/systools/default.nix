@@ -24,11 +24,11 @@ Exposes:
 }: let
   moduleName = "feat/system/systools";
 
-  systoolsPackages = import ./_packages.nix;
-  allCategories = builtins.attrNames (systoolsPackages null);
+  catalog = import ./_catalog.nix;
+  allCategories = builtins.attrNames catalog;
 
   selectPackages = pkgs: categories:
-    lib.concatMap (cat: (systoolsPackages pkgs).${cat}) (lib.unique categories);
+    lib.concatMap (cat: catalog.${cat} pkgs) (lib.unique categories);
 
   mkSystoolsOptions = osSystools: {
     categories = lib.mkOption {
@@ -63,11 +63,6 @@ in {
   }: let
     cfg = config.mod.${moduleName};
     hasCategory = cat: builtins.elem cat cfg.categories;
-    osCategories =
-      if osConfig != null && osConfig.mod.meta.has moduleName
-      then osConfig.mod.${moduleName}.categories
-      else [];
-    hmCategories = builtins.filter (cat: !(builtins.elem cat osCategories)) cfg.categories;
   in {
     imports = [
       inputs.nix-index-database.homeModules.nix-index
@@ -76,7 +71,13 @@ in {
       # Base Config
       {
         mod.meta.imported = [moduleName];
-        home.packages = selectPackages pkgs hmCategories;
+        home.packages = let
+          osCategories =
+            if osConfig != null && osConfig.mod.meta.has moduleName
+            then osConfig.mod.${moduleName}.categories
+            else [];
+        in
+          selectPackages pkgs (builtins.filter (cat: !(builtins.elem cat osCategories)) cfg.categories);
         systemd.user.startServices = "sd-switch";
       }
       # Core-Only Config
@@ -104,13 +105,9 @@ in {
     config,
     pkgs,
     ...
-  }: let
-    cfg = config.mod.${moduleName};
-  in {
+  }: {
     mod.meta.imported = [moduleName];
-    environment.systemPackages = selectPackages pkgs cfg.categories;
-    services = {
-      udisks2.enable = true;
-    };
+    environment.systemPackages = selectPackages pkgs config.mod.${moduleName}.categories;
+    services.udisks2.enable = true;
   };
 }

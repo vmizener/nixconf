@@ -19,7 +19,7 @@ Exposes:
 } @ flake: let
   moduleName = "common/site/ssh";
   siteSsh = flake.config.site.ssh;
-  toml = import ./_toml.nix {inherit lib;};
+  toml = import ./_lib/toml.nix {inherit lib;};
   loaded = toml.loadTomlFiles {
     files = flake.config.site.meta.keysFiles;
     optSet = flake.options.site.ssh;
