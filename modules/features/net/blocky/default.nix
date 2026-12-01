@@ -37,6 +37,23 @@ in {
         default = false;
         description = "Whether to open an integer `httpPort` (TCP) in the firewall";
       };
+      metrics = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether to expose Blocky's Prometheus metrics endpoint and publish its scrape target and Grafana dashboard";
+        };
+        path = lib.mkOption {
+          type = lib.types.str;
+          default = "/metrics";
+          description = "HTTP path serving Blocky Prometheus exposition metrics";
+        };
+        apiUrl = lib.mkOption {
+          type = lib.types.str;
+          default = "";
+          description = "Optional browser-reachable Blocky HTTP API base URL wired into the provisioned Grafana dashboard's blocking-control buttons";
+        };
+      };
     };
   };
 
@@ -77,6 +94,13 @@ in {
       DNS_PORT = toString cfg.dnsPort;
       HTTP_PORT = toString cfg.httpPort;
       CUSTOM_DNS_BLOCK = customDnsBlock;
+      PROMETHEUS_BLOCK =
+        if cfg.metrics.enable
+        then ''
+          prometheus:
+            enable: true
+            path: ${cfg.metrics.path}''
+        else "# Prometheus metrics disabled";
     };
 
     checkScript = pkgs.replaceVars ./check-config.sh {
@@ -84,8 +108,61 @@ in {
       CONFIG_FILE = templateFile;
     };
   in {
+    assertions = [
+      {
+        assertion = !cfg.metrics.enable || httpPortNum != null;
+        message = "mod.\"${moduleName}\".metrics.enable requires `httpPort` to specify a valid TCP port.";
+      }
+    ];
+
     mod = {
       meta.imported = [moduleName];
+      "common/o11y" = lib.mkIf (cfg.metrics.enable && httpPortNum != null) {
+        scrapeTargets.blocky = {
+          address =
+            if builtins.isInt cfg.httpPort
+            then "127.0.0.1"
+            else let
+              m = builtins.match "^(.*):([0-9]+)$" cfg.httpPort;
+              rawHost =
+                if m == null
+                then ""
+                else builtins.elemAt m 0;
+            in
+              if builtins.elem rawHost ["" "0.0.0.0" "*"]
+              then "127.0.0.1"
+              else if builtins.elem rawHost ["::" "[::]"]
+              then "::1"
+              else lib.removePrefix "[" (lib.removeSuffix "]" rawHost);
+          port = httpPortNum;
+          metricsPath = cfg.metrics.path;
+        };
+        grafanaDashboards.blocky =
+          pkgs.runCommand "blocky-grafana.json" {
+            nativeBuildInputs = [pkgs.python3];
+            API_URL = cfg.metrics.apiUrl;
+            SRC = "${package.src}/docs/blocky-grafana.json";
+          } ''
+            python3 - <<'PY'
+            import json, os
+
+            with open(os.environ["SRC"], "r", encoding="utf-8") as f:
+              raw = f.read()
+
+            raw = raw.replace("\x24{DS_PROMETHEUS}", "prometheus")
+            raw = raw.replace("\x24{VAR_BLOCKY_URL}", os.environ["API_URL"])
+            data = json.loads(raw)
+            data.pop("__inputs", None)
+            data.pop("__requires", None)
+            for item in data.get("templating", {}).get("list", []):
+              if item.get("name") == "DS_PROMETHEUS":
+                item["current"] = {"selected": False, "text": "Prometheus", "value": "prometheus"}
+
+            with open(os.environ["out"], "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+            PY
+          '';
+      };
       "common/site/net".ports.blocky = {
         tcp =
           lib.optional (dnsPortNum != null) dnsPortNum

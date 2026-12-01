@@ -98,6 +98,7 @@ in {
       self.nixosModules."common/firewall"
       self.nixosModules."common/handlers"
       self.nixosModules."common/keyring"
+      self.nixosModules."common/o11y"
       self.nixosModules."common/options"
       self.nixosModules."common/site/net"
       self.nixosModules."common/site/ssh"
