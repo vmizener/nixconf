@@ -107,6 +107,13 @@ in {
             if useProxyAuth
             then "sso"
             else "none";
+          portal = {
+            title = "Headplane";
+            description = "Tailnet mesh & ACLs";
+            category = "Networking";
+            icon = "sh:headplane";
+            healthPath = "/admin/healthz";
+          };
         };
       };
 

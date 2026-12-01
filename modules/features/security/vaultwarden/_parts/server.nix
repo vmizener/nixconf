@@ -119,6 +119,13 @@ in {
             vaultwarden = {
               inherit (cfg) access domain port subdomain;
               auth = "none";
+              portal = {
+                title = "Vaultwarden";
+                description = "Password vault";
+                category = "Security";
+                icon = "sh:vaultwarden";
+                healthPath = "/alive";
+              };
             };
           };
       };

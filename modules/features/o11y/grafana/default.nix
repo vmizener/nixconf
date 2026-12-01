@@ -160,6 +160,13 @@ in {
                 if useSso
                 then "sso"
                 else "none";
+              portal = {
+                title = "Grafana";
+                description = "Metrics & dashboards";
+                category = "Observability";
+                icon = "sh:grafana";
+                healthPath = "/api/health";
+              };
             };
           };
       };

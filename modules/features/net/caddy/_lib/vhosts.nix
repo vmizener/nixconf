@@ -23,7 +23,10 @@
     fqdn = flakeNet.lib.extractHostname key;
     isHttpOnly = lib.hasPrefix "http://" key;
     source = "${sourcePrefix}.${svcName}";
-    upstreamUrl = "${svc.protocol}://${upstreamHost}:${toString svc.port}";
+    upstreamUrl =
+      if svc.port != null
+      then "${svc.protocol}://${upstreamHost}:${toString svc.port}"
+      else null;
   };
 
   discoverHostServices = {
@@ -115,9 +118,11 @@ in rec {
     domainCfg,
     forwardAuthAddress,
     isHttpOnly,
+    redirectCode ? 302,
+    redirectTo ? null,
     rootRedirect ? null,
     trustedCidrs,
-    upstreamUrl,
+    upstreamUrl ? null,
     useSso,
   }: let
     wantsAcme = domainCfg != null && domainCfg.tls == "acme";
@@ -136,17 +141,22 @@ in rec {
         copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
       }
     '';
+    routeConfig =
+      if redirectTo != null
+      then "redir ${lib.removeSuffix "/" redirectTo}{uri} ${toString redirectCode}\n"
+      else
+        lib.optionalString (rootRedirect != null) ''
+          @root path /
+          redir @root ${rootRedirect} 302
+        ''
+        + "reverse_proxy ${upstreamUrl}\n";
   in
     {
       extraConfig =
         lib.optionalString useInternalTls "tls internal\n"
         + lib.optionalString (access == "lan") lanGuardConfig
         + lib.optionalString useSso forwardAuthConfig
-        + lib.optionalString (rootRedirect != null) ''
-          @root path /
-          redir @root ${rootRedirect} 302
-        ''
-        + "reverse_proxy ${upstreamUrl}\n";
+        + routeConfig;
     }
     // lib.optionalAttrs useAcme {
       useACMEHost = acmeDomain;
@@ -175,7 +185,7 @@ in rec {
         d:
           lib.nameValuePair d.key (mkVhost {
             inherit (d) domainCfg isHttpOnly upstreamUrl;
-            inherit (d.svc) access rootRedirect;
+            inherit (d.svc) access redirectCode redirectTo rootRedirect;
             acmeDomain = d.svc.domain;
             useSso = d.svc.auth == "sso";
           })

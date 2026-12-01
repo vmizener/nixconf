@@ -14,8 +14,9 @@
     in {
       options = {
         port = lib.mkOption {
-          type = lib.types.port;
-          description = "Port the service listens on";
+          type = lib.types.nullOr lib.types.port;
+          default = null;
+          description = "Port the service listens on (required unless `redirectTo` is set)";
         };
         backend = lib.mkOption {
           type = lib.types.str;
@@ -57,6 +58,17 @@
           example = "/admin";
           description = "Optional path target for HTTP 302 redirects from `/` before `reverse_proxy`";
         };
+        redirectTo = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          example = "https://home.example.dev";
+          description = "Optional target URL for a redirect-only virtual host (`redir <target>{uri} <code>`); skips `reverse_proxy` and `ports` tracking";
+        };
+        redirectCode = lib.mkOption {
+          type = lib.types.enum [301 302 307 308];
+          default = 302;
+          description = "HTTP status code emitted when `redirectTo` is set";
+        };
         access = lib.mkOption {
           type = lib.types.enum ["lan" "public"];
           default =
@@ -80,6 +92,42 @@
             else config.site.net.domains.<domain>.defaultAuth
           '';
           description = "Proxy authentication policy enforced before `reverse_proxy`";
+        };
+        portal = {
+          show = lib.mkOption {
+            type = lib.types.bool;
+            default = config.redirectTo == null;
+            defaultText = lib.literalExpression "redirectTo == null";
+            description = "Whether portal/dashboard features (e.g. `feat/net/glance`) advertise this service";
+          };
+          title = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Display title shown on portal dashboards (defaults to the service key)";
+          };
+          description = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Short description shown on portal dashboards";
+          };
+          category = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "Networking";
+            description = "Optional grouping label for portal dashboards";
+          };
+          icon = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "sh:grafana";
+            description = "Optional dashboard icon identifier (e.g. `sh:<slug>`, `si:<slug>`, or asset path/URL)";
+          };
+          healthPath = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "/api/health";
+            description = "Optional HTTP path appended to the direct upstream URL when a dashboard probes service health";
+          };
         };
       };
     });

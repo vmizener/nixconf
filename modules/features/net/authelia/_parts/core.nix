@@ -103,6 +103,13 @@ in {
                 inherit (cfg) port subdomain;
                 domain = d;
                 auth = "none";
+                portal = {
+                  title = "Authelia";
+                  description = "SSO & 2FA portal";
+                  category = "Security";
+                  icon = "sh:authelia";
+                  healthPath = "/api/health";
+                };
               }
               // lib.optionalAttrs (builtins.elem d publicSsoInventoryDomains) {
                 access = "public";

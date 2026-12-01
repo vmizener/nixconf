@@ -72,7 +72,7 @@ in {
     assertions = lib.optionals cfg.egressSandbox.enable (let
       remoteHostsWithoutIpv4 =
         discoveredServices
-        |> builtins.filter (d: !d.isLocal && d.targetIpv4 == null)
+        |> builtins.filter (d: !d.isLocal && d.svc.port != null && d.targetIpv4 == null)
         |> map (d: d.targetHostName)
         |> lib.unique;
       invalidExtraTargets =
@@ -126,7 +126,7 @@ in {
         allowedTargets =
           (
             discoveredServices
-            |> builtins.filter (d: d.isLocal || d.targetIpv4 != null)
+            |> builtins.filter (d: d.svc.port != null && (d.isLocal || d.targetIpv4 != null))
             |> map (d: {
               address =
                 if d.isLocal

@@ -252,6 +252,7 @@ in {
         |> lib.mapAttrsToList (
           host: h:
             lib.mapAttrsToList (dns.mkServiceEntry "site.net.hosts.${host}.services") h.services
+            |> builtins.filter (e: e.svc.port != null)
             |> builtins.groupBy (e: toString e.svc.port)
             |> lib.filterAttrs (_: group: builtins.length (lib.unique (map (e: e.svc.backend) group)) > 1)
             |> lib.mapAttrsToList (port: entries: {inherit entries host port;})

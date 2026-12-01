@@ -148,6 +148,7 @@ in {
           headscale = {
             inherit (cfg) access domain port subdomain;
             auth = "none";
+            portal.show = false;
           };
         };
     };

@@ -196,6 +196,18 @@
               assertion = e.svc.access != "public" || (e.domainCfg != null && e.domainCfg.tls == "acme");
               message = "${e.source}: access = \"public\" requires domain '${toString e.svc.domain}' to use tls = \"acme\".";
             }
+            {
+              assertion = e.svc.port != null || e.svc.redirectTo != null;
+              message = "${e.source}: must specify either `port` or `redirectTo`.";
+            }
+            {
+              assertion = !(e.svc.port != null && e.svc.redirectTo != null);
+              message = "${e.source}: cannot specify both `port` and `redirectTo`.";
+            }
+            {
+              assertion = e.svc.redirectTo == null || e.svc.rootRedirect == null;
+              message = "${e.source}: cannot specify both `redirectTo` and `rootRedirect`.";
+            }
           ]
       )
       entries;

@@ -102,7 +102,11 @@ in {
 
     remoteProxiedPorts =
       if hostCfg != null && hostName != siteNet.proxyHost
-      then lib.unique (map (svc: svc.port) (builtins.attrValues hostCfg.services))
+      then
+        builtins.attrValues hostCfg.services
+        |> builtins.filter (svc: svc.port != null)
+        |> map (svc: svc.port)
+        |> lib.unique
       else [];
 
     localServiceEntries =
@@ -168,6 +172,7 @@ in {
             // netCfg.services;
         in
           builtins.attrValues localProxiedServices
+          |> builtins.filter (svc: svc.port != null)
           |> builtins.groupBy (svc: svc.backend)
           |> builtins.mapAttrs (_: svcs: {
             tcp = lib.mkDefault (map (svc: svc.port) svcs);
@@ -211,13 +216,16 @@ in {
         message = "site.net.hosts.${siteNet.proxyHost}.ipv4 must be set so backend host '${hostName}' can allow inbound connections from proxyHost.";
       }
       ++ dns.serviceEntryAssertions localServiceEntries
-      ++ map (e: let
-        backendTcp = (netCfg.ports.${e.svc.backend} or {}).tcp or [];
-      in {
-        assertion = builtins.elem e.svc.port backendTcp;
-        message = "${e.source}: proxied port ${toString e.svc.port} does not match local '${e.svc.backend}' TCP port(s) (${lib.concatMapStringsSep ", " toString backendTcp}).";
-      })
-      localHostServiceEntries
+      ++ (
+        localHostServiceEntries
+        |> builtins.filter (e: e.svc.port != null)
+        |> map (e: let
+          backendTcp = (netCfg.ports.${e.svc.backend} or {}).tcp or [];
+        in {
+          assertion = builtins.elem e.svc.port backendTcp;
+          message = "${e.source}: proxied port ${toString e.svc.port} does not match local '${e.svc.backend}' TCP port(s) (${lib.concatMapStringsSep ", " toString backendTcp}).";
+        })
+      )
       ++ lib.concatMap (
         proto:
           lib.mapAttrsToList (port: entries: {
