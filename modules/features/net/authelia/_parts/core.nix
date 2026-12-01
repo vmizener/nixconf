@@ -159,7 +159,8 @@ in {
         AUTHELIA_BIN = lib.getExe package;
         OPENSSL_BIN = lib.getExe pkgs.openssl;
         CONFIG_FILE = (pkgs.formats.yaml {}).generate "authelia-check-config.yml" config.services.authelia.instances.main.settings;
-        OIDC_JWKS_FILE = ../oidc-jwks.yaml;
+        # String interpolation copies `oidc-jwks.yaml` into the store and preserves the sandbox reference.
+        OIDC_JWKS_FILE = "${../oidc-jwks.yaml}";
         COOKIE_DOMAIN = cookieDomain;
         CREDS_DIR = credsDir;
         STATE_DIR = stateDir;
