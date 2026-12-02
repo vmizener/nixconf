@@ -80,7 +80,9 @@ in rec {
     flakeNet,
     netCfg,
   }:
-    discoverHostServices {inherit currentHost flakeNet;}
+    lib.optionals (flakeNet.proxyHost == currentHost) (
+      discoverHostServices {inherit currentHost flakeNet;}
+    )
     ++ discoverLocalServices {inherit currentHost flakeNet netCfg;};
 
   parseExplicitEntries = {

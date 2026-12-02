@@ -62,6 +62,12 @@ in {
         example = ["192.168.1.0/24"];
         description = "Subnet CIDRs automatically approved in Headscale's ACL policy when advertised by `adminUsers` or `tag:router`";
       };
+      splitDnsNameservers = lib.mkOption {
+        type = lib.types.nullOr (lib.types.listOf lib.types.str);
+        default = null;
+        example = ["192.168.86.25"];
+        description = "DNS server IPv4/IPv6 addresses advertised via Headscale Split-DNS for `site.net.domains` with `splitDns = true` (`null` defaults to this host's `site.net.hosts.<host>.ipv4` when set)";
+      };
       enableOidc = lib.mkOption {
         type = lib.types.bool;
         default = config.mod."common/site/net".oidc.available;
@@ -144,6 +150,7 @@ in {
           inherit currentHost;
           inherit (cfg) domain;
           fqdn = serverDomain;
+          hasLocalProxy = netCfg.proxy.enable;
         }) {
           headscale = {
             inherit (cfg) access domain port subdomain;
@@ -161,6 +168,10 @@ in {
 
     services.headscale = let
       hostIpv4 = (flakeNet.hosts.${currentHost} or {}).ipv4 or null;
+      splitDnsNameservers =
+        if cfg.splitDnsNameservers != null
+        then cfg.splitDnsNameservers
+        else lib.optional (hostIpv4 != null) hostIpv4;
       splitDnsDomains =
         flakeNet.domains
         |> lib.filterAttrs (_: dCfg: dCfg.splitDns)
@@ -208,8 +219,8 @@ in {
             magic_dns = true;
             base_domain = toString magicDnsDomain;
             override_local_dns = false;
-            nameservers.split = lib.optionalAttrs (hostIpv4 != null) (
-              lib.genAttrs splitDnsDomains (_: [hostIpv4])
+            nameservers.split = lib.optionalAttrs (splitDnsNameservers != []) (
+              lib.genAttrs splitDnsDomains (_: splitDnsNameservers)
             );
           };
           policy = {

@@ -153,6 +153,7 @@ in {
             currentHost = config.networking.hostName;
             inherit (cfg) domain;
             fqdn = serverFqdn;
+            hasLocalProxy = netCfg.proxy.enable;
           }) {
             grafana = {
               inherit (cfg) access domain port subdomain;

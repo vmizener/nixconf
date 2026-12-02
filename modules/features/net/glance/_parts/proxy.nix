@@ -116,6 +116,7 @@ in {
           inherit currentHost;
           inherit (cfg) domain;
           fqdn = serverFqdn;
+          hasLocalProxy = netCfg.proxy.enable;
         }) {
           glance = {
             inherit (cfg) access domain port subdomain;
@@ -129,6 +130,7 @@ in {
             inherit currentHost;
             inherit (cfg) domain;
             fqdn = cfg.domain;
+            hasLocalProxy = netCfg.proxy.enable;
           }) {
           glance-apex = {
             inherit (cfg) access domain;

@@ -80,9 +80,9 @@
         currentHost,
         domain,
         fqdn,
+        hasLocalProxy ? (siteNet.proxyHost == currentHost),
       }:
-        siteNet.proxyHost
-        == currentHost
+        (siteNet.proxyHost == currentHost || hasLocalProxy)
         && domain != null
         && !(builtins.elem fqdn declaredServiceFqdns);
 

@@ -270,8 +270,8 @@ in {
             message = "site.net.proxyHost '${toString siteNet.proxyHost}' is not declared in site.net.hosts.";
           }
           {
-            assertion = serviceEntries == [] || siteNet.proxyHost != null;
-            message = "Proxied services are declared, but site.net.proxyHost is not set.";
+            assertion = siteServiceEntries == [] || siteNet.proxyHost != null;
+            message = "Proxied services are declared under site.net.hosts.*.services, but site.net.proxyHost is not set.";
           }
         ]
         ++ lib.mapAttrsToList (dName: dCfg: {

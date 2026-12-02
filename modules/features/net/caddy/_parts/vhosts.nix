@@ -35,13 +35,7 @@ in {
     };
   in {
     assertions =
-      [
-        {
-          assertion = flakeNet.proxyHost == currentHost;
-          message = "Host '${currentHost}' imports ${moduleName}; set site.net.proxyHost = \"${currentHost}\" so service DNS records point to this proxy.";
-        }
-      ]
-      ++ lib.mapAttrsToList (key: entries: {
+      lib.mapAttrsToList (key: entries: {
         assertion = false;
         message =
           "mod.\"${moduleName}\".virtualHosts: multiple keys qualify to '${key}': "
@@ -65,6 +59,7 @@ in {
         )
         synthesized.explicitVHosts;
     in {
+      proxy.enable = true;
       ports.caddy = {
         tcp = [
           httpPort

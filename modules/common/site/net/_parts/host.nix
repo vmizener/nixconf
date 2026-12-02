@@ -26,6 +26,14 @@ in {
         description = "Host-local network services registered by feature modules for local reverse proxying and DNS synthesis.";
       };
 
+      proxy = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Whether a local reverse proxy (e.g. `feat/net/caddy`) is active on this host to serve `mod.\"common/site/net\".services`.";
+        };
+      };
+
       # Exclusive host-local TCP/UDP port claims keyed by logical daemon name.
       # Register configurable or fixed single-daemon sockets here (including loopback
       # daemons that never touch `networking.firewall`); omit shared multicast ports
@@ -199,8 +207,8 @@ in {
     assertions =
       [
         {
-          assertion = netCfg.services == {} || siteNet.proxyHost == hostName;
-          message = "mod.\"common/site/net\".services is non-empty on '${hostName}', which is not site.net.proxyHost ('${toString siteNet.proxyHost}'); declare remote host services under site.net.hosts.${hostName}.services instead.";
+          assertion = netCfg.services == {} || siteNet.proxyHost == hostName || netCfg.proxy.enable;
+          message = "mod.\"common/site/net\".services is non-empty on '${hostName}', which has no local reverse proxy and is not site.net.proxyHost ('${toString siteNet.proxyHost}'); import a reverse proxy (e.g. `feat/net/caddy`) or declare remote services under site.net.hosts.${hostName}.services instead.";
         }
         {
           assertion = !netCfg.forwardAuth.enable || netCfg.forwardAuth.address != null;

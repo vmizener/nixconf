@@ -11,6 +11,8 @@ Exposes:
 {...} @ flake: let
   moduleName = "feat/net/tailscale";
   interfaceName = "tailscale0";
+  ipv4Prefix = "100.64.0.0/10";
+  ipv6Prefix = "fd7a:115c:a1e0::/48";
 in {
   flake.nixosModules."common/options" = {lib, ...}: {
     options.mod.${moduleName} = {
@@ -68,7 +70,14 @@ in {
 
     mod = {
       meta.imported = [moduleName];
-      "common/site/net".ports.tailscale.udp = [config.services.tailscale.port];
+      "common/site/net" = {
+        # Allow authenticated tailnet nodes to pass LAN CIDR guards for `access = "lan"` services
+        trustedCidrs = [
+          ipv4Prefix
+          ipv6Prefix
+        ];
+        ports.tailscale.udp = [config.services.tailscale.port];
+      };
       "common/firewall" = {
         zones.vpn.interfaces = [interfaceName];
         ingress.tailscale = {
