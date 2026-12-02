@@ -67,6 +67,7 @@
   cloudConfig = {
     hostname = hostName;
     manage_etc_hosts = true;
+    ssh_pwauth = true;
     users = [
       {
         name = username;

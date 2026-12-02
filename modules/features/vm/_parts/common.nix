@@ -57,6 +57,11 @@
         };
         description = "Initial display resolution for graphical VMs";
       };
+      sshPort = lib.mkOption {
+        type = lib.types.nullOr lib.types.port;
+        default = 2222;
+        description = "Host loopback TCP port forwarded to guest SSH port 22 (null disables forwarding)";
+      };
     };
   };
 

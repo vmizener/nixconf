@@ -55,7 +55,7 @@
       "-smp"
       (toString cfg.cores)
       "-netdev"
-      "user,id=net0"
+      ("user,id=net0" + lib.optionalString (cfg.sshPort != null) ",hostfwd=tcp:127.0.0.1:${toString cfg.sshPort}-:22")
       "-device"
       "virtio-net-pci,netdev=net0"
       "-device"

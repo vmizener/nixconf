@@ -42,8 +42,16 @@ in {
               nixconfPath = lib.mkVMOverride "${inputs.nixconf}"; # mount nixconf store source for symlink support
             };
             hardware.graphics.enable = lib.mkIf cfg.graphics (lib.mkDefault true);
-            services.qemuGuest.enable = true;
-            services.getty.autologinUser = lib.mkIf (cfg.autologinUser != null) cfg.autologinUser;
+            services = {
+              qemuGuest.enable = true;
+              getty.autologinUser = lib.mkIf (cfg.autologinUser != null) cfg.autologinUser;
+              openssh = {
+                enable = lib.mkDefault true;
+                # Safe because forwardPorts binds strictly to 127.0.0.1; lets VM-only
+                # users (with `initialPassword = "vm"`) log in without keys.toml entries.
+                settings.PasswordAuthentication = lib.mkVMOverride true;
+              };
+            };
             users.users =
               config.users.users
               |> lib.filterAttrs (_: u: u.isNormalUser)
@@ -53,6 +61,14 @@ in {
               });
             virtualisation = {
               inherit (cfg) memorySize diskSize cores graphics;
+              forwardPorts = lib.mkIf (cfg.sshPort != null) [
+                {
+                  from = "host";
+                  host.address = "127.0.0.1";
+                  host.port = cfg.sshPort;
+                  guest.port = 22;
+                }
+              ];
               qemu.options = qemu.mkDisplayArgs {inherit cfg;};
             };
           }
