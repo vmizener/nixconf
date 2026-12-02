@@ -69,7 +69,11 @@ in {
                   guest.port = 22;
                 }
               ];
-              qemu.options = qemu.mkDisplayArgs {inherit cfg;};
+              # Allow vm-run.sh to swap display flags at runtime (e.g. --no-display / -nographic)
+              # without rebuilding a separate NixOS system closure.
+              qemu.options = lib.mkIf cfg.graphics [
+                "\${NIXCONF_VM_DISPLAY_ARGS-${lib.concatStringsSep " " (qemu.mkDisplayArgs {inherit cfg;})}}"
+              ];
             };
           }
           // lib.optionalAttrs (options ? sops) {

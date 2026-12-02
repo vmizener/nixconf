@@ -36,16 +36,26 @@ else
   kvm_args=(-cpu max)
 fi
 
-headless_override=0
+nographic=0
+no_display=0
+passthrough_args=()
 for arg in "$@"; do
-  if [[ $arg == "-nographic" ]]; then
-    headless_override=1
-    break
-  fi
+  case "$arg" in
+  --no-display)
+    no_display=1
+    ;;
+  -nographic)
+    nographic=1
+    passthrough_args+=("$arg")
+    ;;
+  *)
+    passthrough_args+=("$arg")
+    ;;
+  esac
 done
 
 wrapper=()
-if [[ $headless_override -eq 0 && $graphics == "1" ]]; then
+if [[ $graphics == "1" && $nographic -eq 0 && $no_display -eq 0 ]]; then
   if [[ $gl == "1" ]]; then
     has_host_gpu=0
     for node in /dev/dri/renderD*; do
@@ -73,15 +83,24 @@ if [[ $headless_override -eq 0 && $graphics == "1" ]]; then
 fi
 
 if [[ $mode == "nixos" ]]; then
-  exec "${wrapper[@]}" "$nixos_vm_bin" "$@"
+  if [[ $graphics == "1" ]]; then
+    if [[ $nographic -eq 1 ]]; then
+      export NIXCONF_VM_DISPLAY_ARGS=""
+    elif [[ $no_display -eq 1 ]]; then
+      export NIXCONF_VM_DISPLAY_ARGS="-vga none -display none"
+    fi
+  fi
+  exec "${wrapper[@]}" "$nixos_vm_bin" "${passthrough_args[@]}"
 fi
 
 readarray -t static_args <"$qemu_args_file"
 display_args=()
-if [[ $graphics == "1" ]]; then
-  if [[ $headless_override -eq 0 ]]; then
-    readarray -t display_args <"$display_args_file"
-  fi
+if [[ $nographic -eq 1 ]]; then
+  display_args=()
+elif [[ $no_display -eq 1 ]]; then
+  display_args=(-vga none -display none)
+elif [[ $graphics == "1" ]]; then
+  readarray -t display_args <"$display_args_file"
 else
   display_args=(-nographic)
 fi
@@ -92,4 +111,4 @@ exec "${wrapper[@]}" "$qemu_bin" \
   -drive "file=$NIX_DISK_IMAGE,format=qcow2,if=virtio,cache=writeback,discard=unmap" \
   "${static_args[@]}" \
   "${display_args[@]}" \
-  "$@"
+  "${passthrough_args[@]}"

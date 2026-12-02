@@ -42,6 +42,10 @@ update-manifest *args="":
 vm-run hostname *args="":
     nix run "{{flake_dir}}#vm:run-{{hostname}}" -- {{args}}
 
+# Launch VM for given host without a display window (SSH-only)
+[group('vm')]
+vm-no-display hostname *args="": (vm-run hostname "--no-display" args)
+
 # Reset VM of given host
 [group('vm')]
 vm-reset hostname:
