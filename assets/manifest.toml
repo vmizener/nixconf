@@ -63,6 +63,16 @@ aspect_ratio = "16:9"
 color_scheme = "light"
 dominant_color = "#8d7f7a"
 palette = ["#c7b9a4", "#a19080", "#90837d", "#8e837c", "#524857"]
+
+[wallpapers.la_pointe_du_lou_gaou]
+file = "wallpapers/la_pointe_du_lou_gaou.webp"
+description = "1911 painting by Armand Guillaumin"
+width = 864
+height = 691
+aspect_ratio = "5:4"
+color_scheme = "light"
+dominant_color = "#888781"
+palette = ["#c5bfb7", "#b5b4af", "#a19f99", "#727468", "#494b49"]
 [icons]
 
 [icons.baozi]
