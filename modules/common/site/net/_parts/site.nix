@@ -202,11 +202,8 @@ in {
         siteNet.hosts
         |> lib.concatLists;
 
-      serviceEntries =
-        siteServiceEntries
-        ++ lib.mapAttrsToList (dns.mkServiceEntry "mod.\"common/site/net\".services") netCfg.services;
-
-      resolvedServiceEntries = builtins.filter (e: e.domainCfg != null) serviceEntries;
+      localServiceEntries =
+        lib.mapAttrsToList (dns.mkServiceEntry "mod.\"common/site/net\".services") netCfg.services;
 
       ipv4Collisions =
         lib.mapAttrsToList (host: h: {
@@ -217,7 +214,10 @@ in {
         |> builtins.filter (e: e.ipv4 != null)
         |> dns.duplicatesBy (e: e.ipv4);
 
-      serviceCollisions = dns.duplicatesBy (e: e.key) resolvedServiceEntries;
+      serviceCollisions =
+        (siteServiceEntries ++ localServiceEntries)
+        |> builtins.filter (e: e.domainCfg != null)
+        |> dns.duplicatesBy (e: e.key);
 
       dnsCollisions = let
         inherit (siteNet.lib) hostRecordsFor proxyIpv4;
@@ -234,8 +234,8 @@ in {
           |> lib.concatLists;
         serviceDnsEntries =
           lib.optionalAttrs (proxyIpv4 != null) (
-            resolvedServiceEntries
-            |> builtins.filter (e: lib.hasInfix "." e.fqdn)
+            (siteServiceEntries ++ lib.optionals (hostName == siteNet.proxyHost) localServiceEntries)
+            |> builtins.filter (e: e.domainCfg != null && lib.hasInfix "." e.fqdn)
             |> builtins.groupBy (e: e.fqdn)
           )
           |> lib.mapAttrsToList (fqdn: entries: {
