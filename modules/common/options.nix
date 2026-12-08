@@ -2,8 +2,8 @@
   common/options
 
 Core module framework options (`options.mod.meta.*`) tracking imported modules,
-deployment/nixconf checkout paths, out-of-store symlinks, VM targets, and
-Home-Manager/NixOS boundary assertions.
+target platform/host metadata, deployment/nixconf checkout paths, out-of-store
+symlinks, VM targets, and Home-Manager module contracts.
 
 Exposes:
 
@@ -16,6 +16,8 @@ Exposes:
   ...
 }: let
   moduleName = "common/options";
+  contracts = import ./_lib/contracts.nix {inherit lib;};
+  platformType = lib.types.enum ["nixos" "linux"];
 
   # Shared framework options for both Home-Manager and NixOS modules
   commonOptions = {config, ...}: {
@@ -47,27 +49,64 @@ in {
   }: {
     imports = [commonOptions];
     options.mod.meta = {
-      asserts = lib.mkOption {
-        type = lib.types.listOf (lib.types.enum [
-          # Disallow standalone HM (`osConfig != null`); NixOS hosts only.
-          "nixosOnly"
-          # Disallow NixOS HM (`osConfig == null`); standalone `homeConfigurations` only.
-          "standaloneOnly"
-          # Allowed standalone; on NixOS, requires paired `nixosModules.<name>` to also be imported.
-          "pairedNixosFeat"
-          # Allowed standalone; on NixOS, forbids importing `nixosModules.<name>` alongside this module.
-          "conflictsNixosFeat"
-        ]);
-        default = [];
-        apply = lib.unique;
-        description = ''
-          Host/boundary assertions enforced for each Home-Manager module setting them:
-
-          - `"nixosOnly"`: Disallows standalone Home-Manager (`osConfig != null`); only usable on NixOS hosts.
-          - `"standaloneOnly"`: Disallows NixOS Home-Manager (`osConfig == null`); only usable in standalone `homeConfigurations`.
-          - `"pairedNixosFeat"`: Allowed in standalone Home-Manager; when imported on a NixOS host, requires the matching `flake.nixosModules.<name>` feature to also be imported.
-          - `"conflictsNixosFeat"`: Allowed in standalone Home-Manager; when imported on a NixOS host, forbids importing the matching `flake.nixosModules.<name>` feature alongside it.
+      platform = lib.mkOption {
+        type = platformType;
+        default =
+          if osConfig != null
+          then osConfig.mod.meta.platform or "nixos"
+          else "linux";
+        defaultText = lib.literalExpression ''
+          if osConfig != null
+          then osConfig.mod.meta.platform
+          else "linux"
         '';
+        readOnly = true;
+        description = "Target platform (`\"nixos\"` or generic `\"linux\"`), inherited from `osConfig` on OS-managed hosts.";
+      };
+
+      host = lib.mkOption {
+        type = lib.types.enum contracts.allHosts;
+        default =
+          if osConfig == null
+          then "home"
+          else osConfig.mod.meta.platform or "nixos";
+        defaultText = lib.literalExpression ''
+          if osConfig == null
+          then "home"
+          else osConfig.mod.meta.platform
+        '';
+        readOnly = true;
+        description = "Home-Manager host integration mode (`\"nixos\"` or standalone `\"home\"`).";
+      };
+
+      contracts = {
+        platforms = lib.mkOption {
+          type = lib.types.listOf (lib.types.enum contracts.allPlatforms);
+          default = contracts.allPlatforms;
+          apply = lib.unique;
+          description = "Allowed OS platforms (`\"linux\"`) for a Home-Manager module.";
+        };
+
+        hosts = lib.mkOption {
+          type = lib.types.listOf (lib.types.enum contracts.allHosts);
+          default = contracts.allHosts;
+          apply = lib.unique;
+          description = "Allowed Home-Manager host integration modes (`\"nixos\"` or standalone `\"home\"`).";
+        };
+
+        pairedOn = lib.mkOption {
+          type = lib.types.listOf (lib.types.enum contracts.osHosts);
+          default = [];
+          apply = lib.unique;
+          description = "OS host types (`\"nixos\"`) on which the matching `flake.nixosModules.<name>` peer must also be imported.";
+        };
+
+        conflictsOn = lib.mkOption {
+          type = lib.types.listOf (lib.types.enum contracts.osHosts);
+          default = [];
+          apply = lib.unique;
+          description = "OS host types (`\"nixos\"`) on which the matching `flake.nixosModules.<name>` peer must not be imported.";
+        };
       };
 
       isVm = lib.mkOption {
@@ -114,6 +153,13 @@ in {
   flake.nixosModules.${moduleName} = {...}: {
     imports = [commonOptions];
     options.mod.meta = {
+      platform = lib.mkOption {
+        type = platformType;
+        default = "nixos";
+        readOnly = true;
+        description = "Target platform (`\"nixos\"` or generic `\"linux\"`).";
+      };
+
       isVm = lib.mkOption {
         type = lib.types.bool;
         default = false;

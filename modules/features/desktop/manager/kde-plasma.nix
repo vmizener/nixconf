@@ -24,7 +24,10 @@ in {
   in {
     mod.meta = {
       imported = [moduleName];
-      asserts = ["pairedNixosFeat"];
+      contracts = {
+        platforms = ["linux"];
+        pairedOn = ["nixos"];
+      };
     };
     imports = [
       inputs.plasma-manager.homeModules.plasma-manager

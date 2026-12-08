@@ -59,15 +59,17 @@ Paths below are relative to `modules/`:
 | Unimported options | Defining `mod."feat/<name>".*` fails unless feature is imported |
 | Cross-feature isolation | No sibling `mod."feat/*"` option declarations or references |
 | Shared state | Coordinated through `mod."common/*"` brokers or `mod.meta.*` |
-| Target boundaries | Home-Manager modules constrain hosts via `mod.meta.asserts` |
+| Target boundaries | Home-Manager modules constrain platforms/hosts via `mod.meta.contracts` |
 | Out-of-store links | Mutable links resolve via `config.mod.meta.link` (`nixconfPath`) |
 | Secrets | Runtime secrets use `sops-nix`, never plaintext Nix store paths |
 
 `mod.meta.has` throws on unknown module names. `lint:modules` inspects both option
-definitions and source text for cross-feature `mod."feat/*"` references. Supported
-`mod.meta.asserts` values are `"nixosOnly"`, `"standaloneOnly"`, `"pairedNixosFeat"`,
-and `"conflictsNixosFeat"`, validated statically for contradictions/missing NixOS peers
-and dynamically per target (`osConfig == null` vs `osConfig != null`).
+definitions and source text for cross-feature `mod."feat/*"` references. `mod.meta.platform`
+identifies the target platform (`"nixos"` or generic `"linux"`), and `mod.meta.host`
+(Home-Manager) identifies host integration (`"nixos"` or standalone `"home"`). Home-Manager
+`mod.meta.contracts` declares `{ platforms, hosts, pairedOn, conflictsOn }` (validated
+statically for contradictions/missing OS peers and dynamically against
+`mod.meta.platform`/`mod.meta.host` and `osConfig`).
 
 ## Multi-File Structure (`_` Archetypes)
 

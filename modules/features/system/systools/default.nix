@@ -92,7 +92,10 @@ in {
       })
       # Desktop-Only Config
       (lib.mkIf (hasCategory "desktop") {
-        mod.meta.asserts = ["nixosOnly" "pairedNixosFeat"];
+        mod.meta.contracts = {
+          hosts = ["nixos"];
+          pairedOn = ["nixos"];
+        };
         services.udiskie = {
           enable = true;
           automount = true;

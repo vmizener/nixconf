@@ -22,7 +22,10 @@ in {
     mod = {
       meta = {
         imported = [moduleName];
-        asserts = ["pairedNixosFeat"];
+        contracts = {
+          platforms = ["linux"];
+          pairedOn = ["nixos"];
+        };
       };
       "common/handlers".add.fileManager.thunar = {
         priority = 150;

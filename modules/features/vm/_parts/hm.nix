@@ -58,7 +58,10 @@ in {
   in {
     config = lib.mkMerge [
       {
-        mod.meta.asserts = ["standaloneOnly"];
+        mod.meta.contracts = {
+          platforms = ["linux"];
+          hosts = ["home"];
+        };
         assertions = [
           {
             assertion = cfg.image != null;

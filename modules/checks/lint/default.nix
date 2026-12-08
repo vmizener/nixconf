@@ -44,12 +44,12 @@
           ++ builtins.attrValues featHm;
       };
 
-      errors = builtins.seq allHmEval.config.mod.meta.asserts (lib.concatLists [
+      errors = builtins.deepSeq allHmEval.config.mod.meta.contracts (lib.concatLists [
         (checks.checkSiteNamespaces {inherit flake;})
         (checks.checkModuleExports {inherit flake nixdOpts options;})
         (checks.checkModOptionNamespaces {inherit nixdOpts;})
         (checks.checkModImported {inherit allHmEval allNixosEval self;})
-        (checks.checkMetaAsserts {inherit allHmEval self;})
+        (checks.checkMetaContracts {inherit allHmEval self;})
         (checks.checkCrossFeatRefs {inherit allHmEval allNixosEval;})
         (checks.checkLibContracts {})
       ]);

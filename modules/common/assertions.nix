@@ -1,8 +1,8 @@
 /*
   common (assertions)
 
-Runtime `mod.meta.*`, `site.meta.assertions`, Home-Manager/NixOS boundary
-(`mod.meta.asserts`), and unimported-feature option assertions evaluated on
+Runtime `mod.meta.*`, `site.meta.assertions`, Home-Manager module contracts
+(`mod.meta.contracts`), and unimported-feature option assertions evaluated on
 NixOS and Home-Manager builds.
 */
 {
@@ -10,6 +10,7 @@ NixOS and Home-Manager builds.
   self,
   ...
 } @ flake: let
+  contractsLib = import ./_lib/contracts.nix {inherit lib;};
   siteAssertions = flake.config.site.meta.assertions;
 
   importedAssertions = modAttr: validModules: config:
@@ -97,87 +98,18 @@ in {
       self.homeModules;
     hostSuffix =
       if osConfig != null
-      then " on NixOS host '${osConfig.networking.hostName}'"
+      then " on ${config.mod.meta.host} host '${osConfig.networking.hostName}'"
       else "";
-    contradictoryAsserts = name: vals: let
-      featAsserts = builtins.filter (v: builtins.elem v ["pairedNixosFeat" "conflictsNixosFeat"]) vals;
-      label =
-        if name != null
-        then "flake.homeModules.\"${name}\""
-        else "mod.meta.asserts";
-    in
-      lib.optional (builtins.elem "nixosOnly" vals && builtins.elem "standaloneOnly" vals) {
-        assertion = false;
-        message = "${label}: contradictory mod.meta.asserts ('nixosOnly' and 'standaloneOnly').";
-      }
-      ++ lib.optional (builtins.elem "pairedNixosFeat" vals && builtins.elem "conflictsNixosFeat" vals) {
-        assertion = false;
-        message = "${label}: contradictory mod.meta.asserts ('pairedNixosFeat' and 'conflictsNixosFeat').";
-      }
-      ++ (
-        if builtins.elem "standaloneOnly" vals
-        then
-          map (v: {
-            assertion = false;
-            message = "${label}: contradictory mod.meta.asserts ('standaloneOnly' with '${v}').";
-          })
-          featAsserts
-        else []
-      );
-    mkModuleAssert = {
-      file,
-      name,
-      kind,
-    }:
-      if name == null
-      then {
-        assertion = false;
-        message = "mod.meta.asserts ('${kind}') must be set inside an exported flake.homeModules.<name> module (found in '${file}').";
-      }
-      else if kind == "nixosOnly"
-      then {
-        assertion = osConfig != null;
-        message = "flake.homeModules.\"${name}\" is only supported on NixOS hosts (unsupported in standalone Home-Manager).";
-      }
-      else if kind == "standaloneOnly"
-      then {
-        assertion = osConfig == null;
-        message = "flake.homeModules.\"${name}\" is only supported in standalone Home-Manager configurations${hostSuffix}.";
-      }
-      else if !(self.nixosModules ? ${name})
-      then {
-        assertion = false;
-        message = "flake.homeModules.\"${name}\" sets mod.meta.asserts '${kind}', but flake.nixosModules.\"${name}\" does not exist.";
-      }
-      else if kind == "pairedNixosFeat"
-      then {
-        assertion = osConfig == null || osConfig.mod.meta.has name;
-        message = "flake.homeModules.\"${name}\" expects paired flake.nixosModules.\"${name}\" to be imported${hostSuffix}.";
-      }
-      else if kind == "conflictsNixosFeat"
-      then {
-        assertion = osConfig == null || !(osConfig.mod.meta.has name);
-        message = "flake.homeModules.\"${name}\" conflicts with flake.nixosModules.\"${name}\" and cannot both be imported${hostSuffix}.";
-      }
-      else throw "Unhandled mod.meta.asserts kind '${kind}'";
-    moduleAssertDefs =
-      options.mod.meta.asserts.definitionsWithLocations
-      |> lib.concatMap (d: let
-        parts = lib.splitString ", via option " d.file;
+    collected = contractsLib.collectContracts {
+      contractsOpts = options.mod.meta.contracts;
+      keyForFile = file: let
+        parts = lib.splitString ", via option " file;
         viaOpt = lib.last parts;
-        name =
-          if builtins.length parts > 1 && hmLocMap ? ${viaOpt}
-          then hmLocMap.${viaOpt}
-          else null;
-        vals = lib.unique d.value;
       in
-        contradictoryAsserts name vals
-        ++ map (kind:
-          mkModuleAssert {
-            inherit (d) file;
-            inherit name kind;
-          })
-        vals);
+        if builtins.length parts > 1 && hmLocMap ? ${viaOpt}
+        then hmLocMap.${viaOpt}
+        else null;
+    };
   in {
     config.assertions =
       lib.optionals (osConfig == null) siteAssertions
@@ -186,6 +118,36 @@ in {
         inherit (config.mod.meta) flakePath nixconfPath;
       }
       ++ unimportedFeatAssertions "homeModules" config options.mod
-      ++ builtins.seq config.mod.meta.asserts moduleAssertDefs;
+      ++ builtins.deepSeq config.mod.meta.contracts (
+        (
+          collected.unattributed
+          |> map (e: {
+            assertion = false;
+            message = "mod.meta.contracts.${e.field} must be set inside an exported flake.homeModules.<name> module (found in '${e.file}').";
+          })
+        )
+        ++ (
+          collected.byKey
+          |> lib.mapAttrsToList (
+            name: contract:
+              (
+                contractsLib.validateStatic {
+                  inherit contract name self;
+                  label = "flake.homeModules.\"${name}\"";
+                }
+                |> map (msg: {
+                  assertion = false;
+                  message = "${msg}.";
+                })
+              )
+              ++ contractsLib.evaluateRuntime {
+                inherit contract hostSuffix name osConfig self;
+                currentHost = config.mod.meta.host;
+                currentOsPlatform = contractsLib.osPlatformFor config.mod.meta.platform;
+              }
+          )
+          |> lib.concatLists
+        )
+      );
   };
 }

@@ -63,7 +63,10 @@ in {
   in {
     mod.meta = {
       imported = [moduleName];
-      asserts = ["standaloneOnly"];
+      contracts = {
+        platforms = ["linux"];
+        hosts = ["home"];
+      };
     };
 
     home = {

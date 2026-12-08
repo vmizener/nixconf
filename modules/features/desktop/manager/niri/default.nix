@@ -119,7 +119,10 @@ in {
       {
         mod.meta = {
           imported = [moduleName];
-          asserts = ["pairedNixosFeat"];
+          contracts = {
+            platforms = ["linux"];
+            pairedOn = ["nixos"];
+          };
         };
         xdg.configFile = {
           "niri/config.kdl".source = config.mod.meta.link ./config.kdl;

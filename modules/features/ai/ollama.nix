@@ -130,7 +130,10 @@ in {
     ];
   in {
     imports = [ollamaCommon];
-    mod.meta.asserts = ["conflictsNixosFeat"];
+    mod.meta.contracts = {
+      platforms = ["linux"];
+      conflictsOn = ["nixos"];
+    };
     systemd.user.services.ollama-model-loader = lib.mkIf (cfg.loadModels != [] || cfg.syncModels) {
       Unit = {
         Description = "Download ollama models in the background";

@@ -28,7 +28,10 @@ in {
     mod = {
       meta = {
         imported = [moduleName];
-        asserts = ["pairedNixosFeat"];
+        contracts = {
+          platforms = ["linux"];
+          pairedOn = ["nixos"];
+        };
       };
       "common/handlers".add.fileManager.nemo = {
         priority = 150;

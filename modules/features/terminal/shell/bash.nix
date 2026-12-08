@@ -37,7 +37,7 @@ in {
     mod = {
       meta = {
         imported = [moduleName];
-        asserts = ["pairedNixosFeat"];
+        contracts.pairedOn = ["nixos"];
       };
       "common/handlers".add.shell.bash = {
         priority = 200;

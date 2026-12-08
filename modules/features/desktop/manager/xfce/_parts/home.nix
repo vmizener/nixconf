@@ -47,7 +47,10 @@ in {
       {
         mod.meta = {
           imported = [moduleName];
-          asserts = ["pairedNixosFeat"];
+          contracts = {
+            platforms = ["linux"];
+            pairedOn = ["nixos"];
+          };
         };
         home.packages = with pkgs; [
           kando

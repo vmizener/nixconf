@@ -1,5 +1,6 @@
 # Pure module and option contract check functions for `lint:modules`.
 {lib}: let
+  contractsLib = import ../../../common/_lib/contracts.nix {inherit lib;};
   paths = import ./paths.nix {inherit lib;};
   inherit
     (paths)
@@ -260,32 +261,29 @@ in {
     checkTarget "nixosModules" trackedNixos allNixosEval.options.mod.meta.imported.definitionsWithLocations
     ++ checkTarget "homeModules" trackedHm allHmEval.options.mod.meta.imported.definitionsWithLocations;
 
-  # 5. Verify `mod.meta.asserts` entries are internally consistent and have NixOS peers when required.
-  checkMetaAsserts = {
+  # 5. Verify `mod.meta.contracts` entries are internally consistent and have OS peers when required.
+  checkMetaContracts = {
     allHmEval,
     self,
   }:
-    allHmEval.options.mod.meta.asserts.definitionsWithLocations
-    |> builtins.filter (d: d.value != [] && expectedModFor (stripVia d.file) != null)
-    |> lib.concatMap (d: let
-      inherit (expectedModFor (stripVia d.file)) label expectedMod;
-      vals = lib.unique d.value;
-      featAsserts = builtins.filter (v: builtins.elem v ["pairedNixosFeat" "conflictsNixosFeat"]) vals;
-    in
-      (
-        featAsserts
-        |> builtins.filter (_: !(self.nixosModules ? ${expectedMod}))
-        |> map (v: "${label}: sets mod.meta.asserts '${v}' without flake.nixosModules.\"${expectedMod}\"")
-      )
-      ++ lib.optional (builtins.elem "nixosOnly" vals && builtins.elem "standaloneOnly" vals)
-      "${label}: sets contradictory mod.meta.asserts ('nixosOnly' and 'standaloneOnly')"
-      ++ lib.optional (builtins.elem "pairedNixosFeat" vals && builtins.elem "conflictsNixosFeat" vals)
-      "${label}: sets contradictory mod.meta.asserts ('pairedNixosFeat' and 'conflictsNixosFeat')"
-      ++ (
-        if builtins.elem "standaloneOnly" vals
-        then map (v: "${label}: sets contradictory mod.meta.asserts ('standaloneOnly' with '${v}')") featAsserts
-        else []
-      ));
+    (contractsLib.collectContracts {
+      contractsOpts = allHmEval.options.mod.meta.contracts;
+      keyForFile = file: let
+        info = expectedModFor (stripVia file);
+      in
+        if info != null
+        then info.expectedMod
+        else null;
+    })
+    .byKey
+    |> lib.mapAttrsToList (
+      name: contract:
+        contractsLib.validateStatic {
+          inherit contract name self;
+          label = "homeModules.\"${name}\"";
+        }
+    )
+    |> lib.concatLists;
 
   # 6. Disallow cross-feature `mod."feat/*"` option definitions and references.
   checkCrossFeatRefs = {

@@ -44,7 +44,10 @@ in {
   in {
     mod.meta = {
       imported = [moduleName];
-      asserts = ["nixosOnly" "pairedNixosFeat"];
+      contracts = {
+        hosts = ["nixos"];
+        pairedOn = ["nixos"];
+      };
     };
     systemd.user.services = {
       inputactions-client = {
