@@ -101,7 +101,7 @@ function M.set_autocommands()
         return
       end
       local root_markers = {
-        { ".citc", ".envrc", ".git", ".hg" }, -- Higher priority markers
+        { ".envrc", ".git", ".hg" }, -- Higher priority markers
         {
           ".luarc.json",
           "Cargo.toml",
