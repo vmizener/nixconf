@@ -72,7 +72,12 @@ in {
     assertions = lib.optionals cfg.egressSandbox.enable (let
       remoteHostsWithoutIpv4 =
         discoveredServices
-        |> builtins.filter (d: !d.isLocal && d.svc.port != null && d.targetIpv4 == null)
+        |> builtins.filter (
+          d:
+            !d.isLocal
+            && d.targetIpv4 == null
+            && (d.svc.port != null || builtins.any (r: r.port != null) (builtins.attrValues d.svc.routes))
+        )
         |> map (d: d.targetHostName)
         |> lib.unique;
       invalidExtraTargets =
@@ -96,7 +101,13 @@ in {
     mod."common/firewall" = {
       ingress = let
         hasPublicVHosts =
-          builtins.any (d: d.svc.access == "public") discoveredServices
+          builtins.any (
+            d:
+              d.svc.access
+              == "public"
+              || builtins.any (r: r.access == "public") (builtins.attrValues d.svc.routes)
+          )
+          discoveredServices
           || builtins.any (e: e.access == "public") explicitEntries;
         openPublic =
           if cfg.openPublicFirewall != null
@@ -126,15 +137,26 @@ in {
         allowedTargets =
           (
             discoveredServices
-            |> builtins.filter (d: d.svc.port != null && (d.isLocal || d.targetIpv4 != null))
-            |> map (d: {
-              address =
-                if d.isLocal
-                then "127.0.0.1"
-                else d.targetIpv4;
-              inherit (d.svc) port;
-              proto = "tcp";
-            })
+            |> builtins.filter (d: d.isLocal || d.targetIpv4 != null)
+            |> lib.concatMap (
+              d: let
+                address =
+                  if d.isLocal
+                  then "127.0.0.1"
+                  else d.targetIpv4;
+                ports =
+                  lib.optional (d.svc.port != null) d.svc.port
+                  ++ (
+                    builtins.attrValues d.svc.routes
+                    |> builtins.filter (r: r.port != null)
+                    |> map (r: r.port)
+                  );
+              in
+                map (port: {
+                  inherit address port;
+                  proto = "tcp";
+                }) (lib.unique ports)
+            )
           )
           ++ (
             explicitEntries

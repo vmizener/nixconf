@@ -113,6 +113,15 @@ in rec {
     )
     virtualHosts;
 
+  indentLines = prefix: text:
+    lib.splitString "\n" (lib.removeSuffix "\n" text)
+    |> map (line:
+      if line == ""
+      then ""
+      else "${prefix}${line}")
+    |> lib.concatStringsSep "\n"
+    |> (s: "${s}\n");
+
   mkProxyVhost = {
     access,
     acmeDomain,
@@ -123,29 +132,106 @@ in rec {
     redirectCode ? 302,
     redirectTo ? null,
     rootRedirect ? null,
+    routes ? {},
     trustedCidrs,
+    upstreamHost ? "127.0.0.1",
     upstreamUrl ? null,
     useSso,
   }: let
     wantsAcme = domainCfg != null && domainCfg.tls == "acme";
     useAcme = acmeEnable && wantsAcme && !isHttpOnly;
     useInternalTls = !isHttpOnly && !useAcme && access == "lan";
+    sortedRoutes =
+      lib.mapAttrsToList (path: route: {inherit path route;}) routes
+      |> builtins.sort (
+        a: b:
+          builtins.stringLength a.path
+          > builtins.stringLength b.path
+          || (builtins.stringLength a.path == builtins.stringLength b.path && a.path < b.path)
+      );
+    hasSubRoutes = sortedRoutes != [];
+    hasLanSubRoute = access != "lan" && builtins.any (r: r.route.access == "lan") sortedRoutes;
+    notLanMatcherDecl = lib.optionalString (trustedCidrs != []) ''
+      @not_lan not remote_ip ${lib.concatStringsSep " " trustedCidrs}
+    '';
     lanGuardConfig =
       if trustedCidrs == []
       then "abort\n"
-      else ''
-        @not_lan not remote_ip ${lib.concatStringsSep " " trustedCidrs}
-        abort @not_lan
-      '';
+      else "${notLanMatcherDecl}abort @not_lan\n";
     forwardAuthConfig = ''
       forward_auth ${toString forwardAuthAddress} {
         uri /api/authz/forward-auth
         copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
       }
     '';
+    renderedSubRoutes =
+      lib.imap0 (
+        idx: {
+          path,
+          route,
+        }: let
+          needsRouteLanGuard = access != "lan" && route.access == "lan";
+          needsRouteSso = !useSso && route.auth == "sso";
+          routeLanAbort =
+            if !needsRouteLanGuard
+            then ""
+            else if trustedCidrs == []
+            then "  abort\n"
+            else "  abort @not_lan\n";
+          routeSsoBlock = lib.optionalString needsRouteSso (indentLines "  " forwardAuthConfig);
+          routeTarget =
+            if route.root != null
+            then "  root * ${toString route.root}\n  file_server\n"
+            else "  reverse_proxy ${route.protocol}://${upstreamHost}:${toString route.port}\n";
+          matcherName = "@route_${toString idx}";
+        in
+          if route.trailingSlashRedirect
+          then {
+            matcherDecl = "";
+            handlers = ''
+              handle ${path} {
+              ${routeLanAbort}  redir ${path}/ 308
+              }
+              ${
+                if route.stripPrefix
+                then "handle_path ${path}/*"
+                else "handle ${path}/*"
+              } {
+              ${routeLanAbort}${routeSsoBlock}${routeTarget}}
+            '';
+          }
+          else if route.stripPrefix
+          then {
+            matcherDecl = "";
+            handlers = ''
+              handle_path ${path}/* {
+              ${routeLanAbort}${routeSsoBlock}${routeTarget}}
+            '';
+          }
+          else {
+            matcherDecl = "${matcherName} path ${path} ${path}/*\n";
+            handlers = ''
+              handle ${matcherName} {
+              ${routeLanAbort}${routeSsoBlock}${routeTarget}}
+            '';
+          }
+      )
+      sortedRoutes;
+    subRouteMatchers = lib.concatMapStrings (r: r.matcherDecl) renderedSubRoutes;
+    subRouteHandlers = lib.concatMapStrings (r: r.handlers) renderedSubRoutes;
     routeConfig =
       if redirectTo != null
       then "redir ${lib.removeSuffix "/" redirectTo}{uri} ${toString redirectCode}\n"
+      else if hasSubRoutes
+      then
+        lib.optionalString (rootRedirect != null) "@root path /\n"
+        + subRouteMatchers
+        + subRouteHandlers
+        + ''
+          handle {
+          ${lib.optionalString (rootRedirect != null) "  redir @root ${rootRedirect} 302\n"}  reverse_proxy ${upstreamUrl}
+          }
+        ''
       else
         lib.optionalString (rootRedirect != null) ''
           @root path /
@@ -156,7 +242,11 @@ in rec {
     {
       extraConfig =
         lib.optionalString useInternalTls "tls internal\n"
-        + lib.optionalString (access == "lan") lanGuardConfig
+        + (
+          if access == "lan"
+          then lanGuardConfig
+          else lib.optionalString hasLanSubRoute notLanMatcherDecl
+        )
         + lib.optionalString useSso forwardAuthConfig
         + routeConfig;
     }
@@ -186,8 +276,8 @@ in rec {
       map (
         d:
           lib.nameValuePair d.key (mkVhost {
-            inherit (d) domainCfg isHttpOnly upstreamUrl;
-            inherit (d.svc) access redirectCode redirectTo rootRedirect;
+            inherit (d) domainCfg isHttpOnly upstreamHost upstreamUrl;
+            inherit (d.svc) access redirectCode redirectTo rootRedirect routes;
             acmeDomain = d.svc.domain;
             useSso = d.svc.auth == "sso";
           })

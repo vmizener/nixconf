@@ -216,7 +216,11 @@ in {
       required = true;
       inherit (cfg.egressSandbox) allowDns allowPrivate internet publicPorts;
       allowedTargets =
-        map (e: e.target) entries
+        (
+          entries
+          |> map (e: e.target)
+          |> builtins.filter (t: t != null)
+        )
         ++ extraTargetEntries
         ++ cfg.egressSandbox.extraAllowedTargets;
     };

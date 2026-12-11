@@ -183,32 +183,66 @@
                 else "${e.source}: domainTag '${e.svc.domainTag}' is ambiguous (matched multiple domains: ${lib.concatStringsSep ", " e.tagMatches}); set `domain` explicitly or make the tag unique.";
             }
           ]
-          else [
-            {
-              assertion = e.domainCfg != null;
-              message = "${e.source}: references undeclared domain '${toString e.svc.domain}' (declared in site.net.domains: ${lib.concatStringsSep ", " declaredDomainNames}).";
-            }
-            {
-              assertion = e.svc.domainTag == null || builtins.elem e.svc.domain e.tagMatches;
-              message = "${e.source}: explicit domain '${toString e.svc.domain}' does not carry domainTag '${toString e.svc.domainTag}'.";
-            }
-            {
-              assertion = e.svc.access != "public" || (e.domainCfg != null && e.domainCfg.tls == "acme");
-              message = "${e.source}: access = \"public\" requires domain '${toString e.svc.domain}' to use tls = \"acme\".";
-            }
-            {
-              assertion = e.svc.port != null || e.svc.redirectTo != null;
-              message = "${e.source}: must specify either `port` or `redirectTo`.";
-            }
-            {
-              assertion = !(e.svc.port != null && e.svc.redirectTo != null);
-              message = "${e.source}: cannot specify both `port` and `redirectTo`.";
-            }
-            {
-              assertion = e.svc.redirectTo == null || e.svc.rootRedirect == null;
-              message = "${e.source}: cannot specify both `redirectTo` and `rootRedirect`.";
-            }
-          ]
+          else
+            [
+              {
+                assertion = e.domainCfg != null;
+                message = "${e.source}: references undeclared domain '${toString e.svc.domain}' (declared in site.net.domains: ${lib.concatStringsSep ", " declaredDomainNames}).";
+              }
+              {
+                assertion = e.svc.domainTag == null || builtins.elem e.svc.domain e.tagMatches;
+                message = "${e.source}: explicit domain '${toString e.svc.domain}' does not carry domainTag '${toString e.svc.domainTag}'.";
+              }
+              {
+                assertion = e.svc.access != "public" || (e.domainCfg != null && e.domainCfg.tls == "acme");
+                message = "${e.source}: access = \"public\" requires domain '${toString e.svc.domain}' to use tls = \"acme\".";
+              }
+              {
+                assertion = e.svc.port != null || e.svc.redirectTo != null;
+                message = "${e.source}: must specify either `port` or `redirectTo`.";
+              }
+              {
+                assertion = !(e.svc.port != null && e.svc.redirectTo != null);
+                message = "${e.source}: cannot specify both `port` and `redirectTo`.";
+              }
+              {
+                assertion = e.svc.redirectTo == null || e.svc.rootRedirect == null;
+                message = "${e.source}: cannot specify both `redirectTo` and `rootRedirect`.";
+              }
+              {
+                assertion = e.svc.redirectTo == null || e.svc.routes == {};
+                message = "${e.source}: cannot specify both `redirectTo` and `routes`.";
+              }
+            ]
+            ++ lib.concatLists (
+              lib.mapAttrsToList (
+                routePath: r: let
+                  routeSource = "${e.source}.routes.\"${routePath}\"";
+                in [
+                  {
+                    assertion = lib.hasPrefix "/" routePath && routePath != "/" && !(lib.hasSuffix "/" routePath);
+                    message = "${routeSource}: route path must start with '/' and not be '/' or end with '/'.";
+                  }
+                  {
+                    assertion = (r.root != null) != (r.port != null);
+                    message = "${routeSource}: must specify exactly one of `root` or `port`.";
+                  }
+                  {
+                    assertion = r.access != "public" || (e.domainCfg != null && e.domainCfg.tls == "acme");
+                    message = "${routeSource}: access = \"public\" requires domain '${toString e.svc.domain}' to use tls = \"acme\".";
+                  }
+                  {
+                    assertion = !(e.svc.access == "lan" && r.access == "public");
+                    message = "${routeSource}: cannot set access = \"public\" on a route whose parent service has access = \"lan\".";
+                  }
+                  {
+                    assertion = !(e.svc.auth == "sso" && r.auth == "none");
+                    message = "${routeSource}: cannot set auth = \"none\" on a route whose parent service has auth = \"sso\".";
+                  }
+                ]
+              )
+              e.svc.routes
+            )
       )
       entries;
   in {

@@ -35,12 +35,16 @@ in {
     flakeNet,
     netCfg,
   }: let
+    isDomainAllowed = svc:
+      svc.domain
+      != null
+      && (allowedDomains == [] || builtins.elem svc.domain allowedDomains);
+
     isIncluded = svc:
       svc.portal.show
       && svc.port != null
       && svc.redirectTo == null
-      && svc.domain != null
-      && (allowedDomains == [] || builtins.elem svc.domain allowedDomains);
+      && isDomainAllowed svc;
 
     mkEntry = {
       name,
@@ -75,6 +79,76 @@ in {
       };
     };
 
+    mkRouteEntries = {
+      name,
+      svc,
+      upstreamHost,
+    }: let
+      fqdn = flakeNet.lib.extractHostname (flakeNet.lib.qualifyService svc);
+    in
+      lib.optionals (svc.redirectTo == null && isDomainAllowed svc) (
+        svc.routes
+        |> lib.filterAttrs (_: r: r.portal.show)
+        |> lib.mapAttrsToList (
+          routePath: r: let
+            probePort =
+              if r.port != null
+              then r.port
+              else if r.portal.healthPath != null
+              then svc.port
+              else null;
+            probeProtocol =
+              if r.port != null
+              then r.protocol
+              else svc.protocol;
+            probePath =
+              if r.portal.healthPath != null
+              then r.portal.healthPath
+              else "";
+            urlSuffix =
+              if r.trailingSlashRedirect
+              then "${routePath}/"
+              else routePath;
+          in {
+            inherit fqdn;
+            title =
+              if r.portal.title != null
+              then r.portal.title
+              else "${name}${routePath}";
+            category =
+              if r.portal.category != null
+              then r.portal.category
+              else "Services";
+            url = "https://${fqdn}${urlSuffix}";
+            checkUrl =
+              if probePort != null
+              then "${probeProtocol}://${upstreamHost}:${toString probePort}${probePath}"
+              else null;
+            inherit (r.portal) icon;
+            allowInsecure = probePort != null && probeProtocol == "https";
+            sameTab = false;
+            target =
+              if probePort != null
+              then {
+                address = upstreamHost;
+                port = probePort;
+                proto = "tcp";
+              }
+              else null;
+          }
+        )
+      );
+
+    collectFromServices = upstreamHost: services:
+      lib.concatLists (
+        lib.mapAttrsToList (
+          name: svc:
+            lib.optional (isIncluded svc) (mkEntry {inherit name svc upstreamHost;})
+            ++ mkRouteEntries {inherit name svc upstreamHost;}
+        )
+        services
+      );
+
     hostEntries =
       flakeNet.hosts
       |> lib.mapAttrsToList (
@@ -84,29 +158,11 @@ in {
             then "127.0.0.1"
             else h.ipv4;
         in
-          lib.optionals (upstreamHost != null) (
-            h.services
-            |> lib.filterAttrs (_: isIncluded)
-            |> lib.mapAttrsToList (
-              name: svc:
-                mkEntry {
-                  inherit name svc upstreamHost;
-                }
-            )
-          )
+          lib.optionals (upstreamHost != null) (collectFromServices upstreamHost h.services)
       )
       |> lib.concatLists;
 
-    localEntries =
-      netCfg.services
-      |> lib.filterAttrs (_: isIncluded)
-      |> lib.mapAttrsToList (
-        name: svc:
-          mkEntry {
-            inherit name svc;
-            upstreamHost = "127.0.0.1";
-          }
-      );
+    localEntries = collectFromServices "127.0.0.1" netCfg.services;
   in
     (hostEntries ++ localEntries)
     |> builtins.sort (a: b: "${a.category}:${a.title}:${a.fqdn}" < "${b.category}:${b.title}:${b.fqdn}");

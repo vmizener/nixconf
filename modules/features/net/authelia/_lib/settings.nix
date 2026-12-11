@@ -40,7 +40,15 @@
     lib.concatMap (
       h:
         builtins.attrValues h.services
-        |> builtins.filter (svc: svc.access == "public" && svc.auth == "sso" && svc.domain != null)
+        |> builtins.filter (
+          svc:
+            svc.domain
+            != null
+            && (
+              (svc.access == "public" && svc.auth == "sso")
+              || builtins.any (r: r.access == "public" && r.auth == "sso") (builtins.attrValues svc.routes)
+            )
+        )
         |> map (svc: svc.domain)
     )
     (builtins.attrValues hosts);

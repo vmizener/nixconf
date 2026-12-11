@@ -252,9 +252,26 @@ in {
         |> lib.mapAttrsToList (
           host: h:
             lib.mapAttrsToList (dns.mkServiceEntry "site.net.hosts.${host}.services") h.services
-            |> builtins.filter (e: e.svc.port != null)
-            |> builtins.groupBy (e: toString e.svc.port)
-            |> lib.filterAttrs (_: group: builtins.length (lib.unique (map (e: e.svc.backend) group)) > 1)
+            |> lib.concatMap (
+              e:
+                lib.optional (e.svc.port != null) {
+                  inherit (e) source;
+                  inherit (e.svc) backend port;
+                }
+                ++ (
+                  lib.mapAttrsToList (
+                    routePath: r:
+                      lib.optional (r.port != null) {
+                        source = "${e.source}.routes.\"${routePath}\"";
+                        inherit (r) backend port;
+                      }
+                  )
+                  e.svc.routes
+                  |> lib.concatLists
+                )
+            )
+            |> builtins.groupBy (e: toString e.port)
+            |> lib.filterAttrs (_: group: builtins.length (lib.unique (map (e: e.backend) group)) > 1)
             |> lib.mapAttrsToList (port: entries: {inherit entries host port;})
         )
         |> lib.concatLists;
@@ -302,7 +319,7 @@ in {
         dnsCollisions
         ++ map (c: {
           assertion = false;
-          message = "site.net.hosts.${c.host}.services: port ${c.port} is assigned to multiple backends: ${lib.concatMapStringsSep ", " (e: "${e.svc.backend} (${e.source})") c.entries}";
+          message = "site.net.hosts.${c.host}.services: port ${c.port} is assigned to multiple backends: ${lib.concatMapStringsSep ", " (e: "${e.backend} (${e.source})") c.entries}";
         })
         remoteHostPortCollisions;
     };

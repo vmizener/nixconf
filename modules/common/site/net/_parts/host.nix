@@ -112,8 +112,15 @@ in {
       if hostCfg != null && hostName != siteNet.proxyHost
       then
         builtins.attrValues hostCfg.services
-        |> builtins.filter (svc: svc.port != null)
-        |> map (svc: svc.port)
+        |> lib.concatMap (
+          svc:
+            lib.optional (svc.port != null) svc.port
+            ++ (
+              builtins.attrValues svc.routes
+              |> builtins.filter (r: r.port != null)
+              |> map (r: r.port)
+            )
+        )
         |> lib.unique
       else [];
 
@@ -178,12 +185,22 @@ in {
           localProxiedServices =
             lib.optionalAttrs (hostCfg != null) hostCfg.services
             // netCfg.services;
+          localPortTargets =
+            builtins.attrValues localProxiedServices
+            |> lib.concatMap (
+              svc:
+                lib.optional (svc.port != null) {inherit (svc) backend port;}
+                ++ (
+                  builtins.attrValues svc.routes
+                  |> builtins.filter (r: r.port != null)
+                  |> map (r: {inherit (r) backend port;})
+                )
+            );
         in
-          builtins.attrValues localProxiedServices
-          |> builtins.filter (svc: svc.port != null)
-          |> builtins.groupBy (svc: svc.backend)
-          |> builtins.mapAttrs (_: svcs: {
-            tcp = lib.mkDefault (map (svc: svc.port) svcs);
+          localPortTargets
+          |> builtins.groupBy (t: t.backend)
+          |> builtins.mapAttrs (_: targets: {
+            tcp = lib.mkDefault (map (t: t.port) targets);
           });
       };
     };
@@ -226,12 +243,29 @@ in {
       ++ dns.serviceEntryAssertions localServiceEntries
       ++ (
         localHostServiceEntries
-        |> builtins.filter (e: e.svc.port != null)
-        |> map (e: let
-          backendTcp = (netCfg.ports.${e.svc.backend} or {}).tcp or [];
+        |> lib.concatMap (
+          e:
+            lib.optional (e.svc.port != null) {
+              inherit (e) source;
+              inherit (e.svc) backend port;
+            }
+            ++ (
+              lib.mapAttrsToList (
+                routePath: r:
+                  lib.optional (r.port != null) {
+                    source = "${e.source}.routes.\"${routePath}\"";
+                    inherit (r) backend port;
+                  }
+              )
+              e.svc.routes
+              |> lib.concatLists
+            )
+        )
+        |> map (t: let
+          backendTcp = (netCfg.ports.${t.backend} or {}).tcp or [];
         in {
-          assertion = builtins.elem e.svc.port backendTcp;
-          message = "${e.source}: proxied port ${toString e.svc.port} does not match local '${e.svc.backend}' TCP port(s) (${lib.concatMapStringsSep ", " toString backendTcp}).";
+          assertion = builtins.elem t.port backendTcp;
+          message = "${t.source}: proxied port ${toString t.port} does not match local '${t.backend}' TCP port(s) (${lib.concatMapStringsSep ", " toString backendTcp}).";
         })
       )
       ++ lib.concatMap (

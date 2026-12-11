@@ -44,7 +44,12 @@ in {
       synthesized.explicitCollisions
       ++ (
         synthesized.discoveredServices
-        |> builtins.filter (d: d.svc.auth == "sso")
+        |> builtins.filter (
+          d:
+            d.svc.auth
+            == "sso"
+            || builtins.any (r: r.auth == "sso") (builtins.attrValues d.svc.routes)
+        )
         |> map (d: {
           assertion = netCfg.forwardAuth.enable && netCfg.forwardAuth.address != null;
           message = "site.net.hosts.${d.source}: service requires auth = \"sso\", but mod.\"common/site/net\".forwardAuth is not enabled.";
