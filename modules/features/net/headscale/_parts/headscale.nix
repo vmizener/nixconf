@@ -62,6 +62,17 @@ in {
         example = ["192.168.1.0/24"];
         description = "Subnet CIDRs automatically approved in Headscale's ACL policy when advertised by `adminUsers` or `tag:router`";
       };
+      enableSsh = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Allow `adminUsers` (`group:devs`) to connect via Tailscale SSH to their own devices (`autogroup:self`) and `tag:router` nodes in Headscale's ACL policy";
+      };
+      sshUsers = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = ["autogroup:nonroot"];
+        example = ["autogroup:nonroot" "root"];
+        description = "Target OS usernames (or `autogroup:nonroot`) permitted by Headscale's Tailscale SSH policy when `enableSsh` is enabled";
+      };
       splitDnsNameservers = lib.mkOption {
         type = lib.types.nullOr (lib.types.listOf lib.types.str);
         default = null;
@@ -130,6 +141,14 @@ in {
         {
           assertion = cfg.autoApproveRoutes == [] || cfg.adminUsers != [];
           message = "mod.\"${moduleName}\": adminUsers (e.g. [\"user@example.com\"]) must be set when autoApproveRoutes is non-empty.";
+        }
+        {
+          assertion = !cfg.enableSsh || cfg.adminUsers != [];
+          message = "mod.\"${moduleName}\": adminUsers (e.g. [\"user@example.com\"]) must be set when enableSsh is true.";
+        }
+        {
+          assertion = !cfg.enableSsh || cfg.sshUsers != [];
+          message = "mod.\"${moduleName}\": sshUsers must be non-empty when enableSsh is true.";
         }
         {
           assertion = !cfg.enableOidc || oidcIssuerUrl != null;
@@ -201,6 +220,22 @@ in {
               "tag:router"
             ]);
           };
+        }
+        // lib.optionalAttrs (cfg.enableSsh && cfg.adminUsers != []) {
+          ssh = [
+            {
+              action = "accept";
+              src = ["group:devs"];
+              dst = ["autogroup:self"];
+              users = cfg.sshUsers;
+            }
+            {
+              action = "accept";
+              src = ["group:devs"];
+              dst = ["tag:router"];
+              users = cfg.sshUsers;
+            }
+          ];
         }
       );
     in {

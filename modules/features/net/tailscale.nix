@@ -42,6 +42,11 @@ in {
         default = true;
         description = "Whether to open Tailscale's WireGuard UDP port in the firewall";
       };
+      enableSsh = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Enable Tailscale SSH (`--ssh`) so authorized tailnet peers (including browser consoles) can open SSH sessions to this host";
+      };
     };
   };
 
@@ -60,6 +65,7 @@ in {
       else cfg.role;
     routesArg = "--advertise-routes=${lib.concatStringsSep "," cfg.advertiseRoutes}";
     acceptRoutesArg = "--accept-routes=${lib.boolToString acceptRoutes}";
+    sshArg = "--ssh=${lib.boolToString cfg.enableSsh}";
   in {
     assertions = [
       {
@@ -108,10 +114,16 @@ in {
       };
       extraUpFlags =
         lib.optional (loginServer != null) "--login-server=${loginServer}"
-        ++ [acceptRoutesArg]
+        ++ [
+          acceptRoutesArg
+          sshArg
+        ]
         ++ lib.optional (cfg.advertiseRoutes != []) routesArg;
       extraSetFlags =
-        [acceptRoutesArg]
+        [
+          acceptRoutesArg
+          sshArg
+        ]
         ++ lib.optional (cfg.advertiseRoutes != []) routesArg;
     };
   };
