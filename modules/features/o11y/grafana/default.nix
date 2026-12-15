@@ -137,7 +137,7 @@ in {
       then toString cfg.secretKeyFile
       else "${config.services.grafana.dataDir}/secret_key";
     allDashboards = o11Cfg.grafanaDashboards // cfg.extraDashboards;
-    hasPrometheus = o11Cfg.prometheus.enable && o11Cfg.prometheus.url != null;
+    hasPrometheus = o11Cfg.prometheus.available && o11Cfg.prometheus.url != null;
   in {
     assertions = flakeNet.lib.domainAssertions {
       inherit (cfg) domain domainTag;
@@ -153,7 +153,7 @@ in {
             currentHost = config.networking.hostName;
             inherit (cfg) domain;
             fqdn = serverFqdn;
-            hasLocalProxy = netCfg.proxy.enable;
+            hasLocalProxy = netCfg.proxy.available;
           }) {
             grafana = {
               inherit (cfg) access domain port subdomain;
@@ -177,7 +177,7 @@ in {
         allowDns = false;
         inherit (cfg.egressSandbox) internet;
         allowedTargets =
-          lib.optional (o11Cfg.prometheus.enable && o11Cfg.prometheus.address != null && o11Cfg.prometheus.port != null) {
+          lib.optional (o11Cfg.prometheus.available && o11Cfg.prometheus.address != null && o11Cfg.prometheus.port != null) {
             inherit (o11Cfg.prometheus) address port;
             proto = "tcp";
           }
@@ -277,8 +277,8 @@ in {
     };
 
     systemd.services.grafana = {
-      after = lib.optional o11Cfg.prometheus.enable "prometheus.service";
-      wants = lib.optional o11Cfg.prometheus.enable "prometheus.service";
+      after = lib.optional o11Cfg.prometheus.available "prometheus.service";
+      wants = lib.optional o11Cfg.prometheus.available "prometheus.service";
       serviceConfig.ExecStartPre = lib.mkIf (cfg.secretKeyFile == null) [
         "${pkgs.runtimeShell} ${pkgs.replaceVars ./ensure-secret-key.sh {
           SECRET_KEY_PATH = secretKeyPath;

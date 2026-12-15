@@ -27,6 +27,11 @@ in {
         default = {};
         description = "Additional custom DNS hostname-to-IP mappings";
       };
+      conditional = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = {};
+        description = "Additional conditional DNS domain-to-upstream IP mappings (auto-populated for Tailscale MagicDNS when VPN is active)";
+      };
       openDnsFirewall = lib.mkOption {
         type = lib.types.bool;
         default = true;
@@ -65,8 +70,15 @@ in {
   }: let
     cfg = config.mod.${moduleName};
     netCfg = config.mod."common/site/net";
+    flakeNet = flake.config.site.net;
     package = pkgs.blocky;
-    allCustomDNS = flake.config.site.net.allDnsRecords // netCfg.dnsRecords // cfg.customDNS;
+    allCustomDNS = flakeNet.allDnsRecords // netCfg.dnsRecords // cfg.customDNS;
+    vpnDomain = flakeNet.lib.resolveTag "vpn";
+    allConditional =
+      lib.optionalAttrs (netCfg.vpn.available && vpnDomain != null) {
+        "tail.${vpnDomain}" = "100.100.100.100";
+      }
+      // cfg.conditional;
 
     extractPort = v:
       if builtins.isInt v
@@ -80,6 +92,21 @@ in {
 
     dnsPortNum = extractPort cfg.dnsPort;
     httpPortNum = extractPort cfg.httpPort;
+    httpAddress =
+      if builtins.isInt cfg.httpPort
+      then "127.0.0.1"
+      else let
+        m = builtins.match "^(.*):([0-9]+)$" cfg.httpPort;
+        rawHost =
+          if m == null
+          then ""
+          else builtins.elemAt m 0;
+      in
+        if builtins.elem rawHost ["" "0.0.0.0" "*"]
+        then "127.0.0.1"
+        else if builtins.elem rawHost ["::" "[::]"]
+        then "::1"
+        else lib.removePrefix "[" (lib.removeSuffix "]" rawHost);
 
     customDnsBlock =
       if allCustomDNS == {}
@@ -90,10 +117,20 @@ in {
           lib.mapAttrsToList (name: ip: "    ${name}: ${ip}") allCustomDNS
         );
 
+    conditionalDnsBlock =
+      if allConditional == {}
+      then "# No conditional DNS mappings configured"
+      else
+        "conditional:\n  fallbackUpstream: false\n  mapping:\n"
+        + lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (domain: ip: "    ${domain}: ${ip}") allConditional
+        );
+
     templateFile = pkgs.replaceVars ./config.yaml {
       DNS_PORT = toString cfg.dnsPort;
       HTTP_PORT = toString cfg.httpPort;
       CUSTOM_DNS_BLOCK = customDnsBlock;
+      CONDITIONAL_DNS_BLOCK = conditionalDnsBlock;
       PROMETHEUS_BLOCK =
         if cfg.metrics.enable
         then ''
@@ -117,51 +154,47 @@ in {
 
     mod = {
       meta.imported = [moduleName];
-      "common/o11y" = lib.mkIf (cfg.metrics.enable && httpPortNum != null) {
-        scrapeTargets.blocky = {
-          address =
-            if builtins.isInt cfg.httpPort
-            then "127.0.0.1"
-            else let
-              m = builtins.match "^(.*):([0-9]+)$" cfg.httpPort;
-              rawHost =
-                if m == null
-                then ""
-                else builtins.elemAt m 0;
-            in
-              if builtins.elem rawHost ["" "0.0.0.0" "*"]
-              then "127.0.0.1"
-              else if builtins.elem rawHost ["::" "[::]"]
-              then "::1"
-              else lib.removePrefix "[" (lib.removeSuffix "]" rawHost);
+      "common/o11y" = {
+        dnsBlocker = lib.mkIf (httpPortNum != null) {
+          available = true;
+          kind = "blocky";
+          address = httpAddress;
           port = httpPortNum;
-          metricsPath = cfg.metrics.path;
         };
-        grafanaDashboards.blocky =
-          pkgs.runCommand "blocky-grafana.json" {
-            nativeBuildInputs = [pkgs.python3];
-            API_URL = cfg.metrics.apiUrl;
-            SRC = "${package.src}/docs/blocky-grafana.json";
-          } ''
-            python3 - <<'PY'
-            import json, os
+        scrapeTargets = lib.mkIf (cfg.metrics.enable && httpPortNum != null) {
+          blocky = {
+            address = httpAddress;
+            port = httpPortNum;
+            metricsPath = cfg.metrics.path;
+          };
+        };
+        grafanaDashboards = lib.mkIf (cfg.metrics.enable && httpPortNum != null) {
+          blocky =
+            pkgs.runCommand "blocky-grafana.json" {
+              nativeBuildInputs = [pkgs.python3];
+              API_URL = cfg.metrics.apiUrl;
+              SRC = "${package.src}/docs/blocky-grafana.json";
+            } ''
+              python3 - <<'PY'
+              import json, os
 
-            with open(os.environ["SRC"], "r", encoding="utf-8") as f:
-              raw = f.read()
+              with open(os.environ["SRC"], "r", encoding="utf-8") as f:
+                raw = f.read()
 
-            raw = raw.replace("\x24{DS_PROMETHEUS}", "prometheus")
-            raw = raw.replace("\x24{VAR_BLOCKY_URL}", os.environ["API_URL"])
-            data = json.loads(raw)
-            data.pop("__inputs", None)
-            data.pop("__requires", None)
-            for item in data.get("templating", {}).get("list", []):
-              if item.get("name") == "DS_PROMETHEUS":
-                item["current"] = {"selected": False, "text": "Prometheus", "value": "prometheus"}
+              raw = raw.replace("\x24{DS_PROMETHEUS}", "prometheus")
+              raw = raw.replace("\x24{VAR_BLOCKY_URL}", os.environ["API_URL"])
+              data = json.loads(raw)
+              data.pop("__inputs", None)
+              data.pop("__requires", None)
+              for item in data.get("templating", {}).get("list", []):
+                if item.get("name") == "DS_PROMETHEUS":
+                  item["current"] = {"selected": False, "text": "Prometheus", "value": "prometheus"}
 
-            with open(os.environ["out"], "w", encoding="utf-8") as f:
-              json.dump(data, f, indent=2)
-            PY
-          '';
+              with open(os.environ["out"], "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+              PY
+            '';
+        };
       };
       "common/site/net".ports.blocky = {
         tcp =

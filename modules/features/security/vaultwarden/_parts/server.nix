@@ -115,7 +115,7 @@ in {
             currentHost = config.networking.hostName;
             inherit (cfg) domain;
             fqdn = serverFqdn;
-            hasLocalProxy = config.mod."common/site/net".proxy.enable;
+            hasLocalProxy = config.mod."common/site/net".proxy.available;
           }) {
             vaultwarden = {
               inherit (cfg) access domain port subdomain;

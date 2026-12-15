@@ -64,7 +64,7 @@ in {
         )
         synthesized.explicitVHosts;
     in {
-      proxy.enable = true;
+      proxy.available = true;
       ports.caddy = {
         tcp = [
           httpPort

@@ -1,0 +1,33 @@
+{{ if not (.JSON.Bool "available") }}
+<p class="color-subdue">Tailnet status unavailable{{ with .JSON.String "error" }} ({{ . }}){{ end }}</p>
+{{ else }}
+<div class="flex justify-between items-center margin-bottom-10">
+  <span class="size-h5 color-subdue">{{ .JSON.Int "onlineCount" }} / {{ .JSON.Int "totalCount" }} ONLINE</span>
+  {{ with .JSON.String "magicDnsSuffix" }}<span class="size-h5 color-subdue">{{ . }}</span>{{ end }}
+</div>
+<ul class="list list-gap-10 list-with-separator collapsible-container" data-collapse-after="{{ .Options.IntOr "collapse-after" 8 }}">
+{{ range .JSON.Array "nodes" }}
+  <li class="flex items-center justify-between gap-10">
+    <div class="grow min-width-0">
+      <div class="flex items-center gap-10">
+        <span class="size-h4 color-highlight text-truncate">{{ .String "name" }}</span>
+        {{ if .Bool "self" }}<span class="size-h6 color-subdue">self</span>{{ end }}
+        {{ if .Bool "isRouter" }}<span class="size-h6 color-subdue">router</span>{{ end }}
+      </div>
+      <ul class="list-horizontal-text size-h5">
+        {{ with .String "ip" }}<li>{{ . }}</li>{{ end }}
+        {{ with .String "os" }}<li>{{ . }}</li>{{ end }}
+        {{ if .Bool "online" }}
+          <li>{{ .String "connection" }}</li>
+        {{ else if .String "lastSeen" }}
+          <li>seen <span {{ .String "lastSeen" | parseTime "rfc3339" | toRelativeTime }}></span></li>
+        {{ end }}
+      </ul>
+    </div>
+    <div class="shrink-0 size-h5 {{ if .Bool "online" }}color-positive{{ else }}color-negative{{ end }}">
+      {{ if .Bool "online" }}Online{{ else }}Offline{{ end }}
+    </div>
+  </li>
+{{ end }}
+</ul>
+{{ end }}

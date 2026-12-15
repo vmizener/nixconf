@@ -77,6 +77,7 @@ in {
     mod = {
       meta.imported = [moduleName];
       "common/site/net" = {
+        vpn.available = true;
         # Allow authenticated tailnet nodes to pass LAN CIDR guards for `access = "lan"` services
         trustedCidrs = [
           ipv4Prefix

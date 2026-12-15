@@ -58,7 +58,7 @@ in {
     mod.meta.imported = [moduleName];
 
     assertions = lib.optional (osConfig != null) {
-      assertion = config.mod."common/keyring".enable;
+      assertion = config.mod."common/keyring".available;
       message = ''flake.homeModules."${moduleName}" requires an active keyring provider in mod."common/keyring" (e.g. flake.nixosModules."feat/system/keyring") for SecretService storage.'';
     };
 

@@ -1,6 +1,6 @@
-# Reverse-proxy, zone-apex redirect, and SSO policy options for `feat/net/glance`.
+# Reverse-proxy, zone-apex redirect, and SSO policy options for `feat/net/portal/glance`.
 {lib, ...} @ flake: let
-  moduleName = "feat/net/glance";
+  moduleName = "feat/net/portal/glance";
   flakeNet = flake.config.site.net;
 in {
   flake.nixosModules."common/options" = {config, ...}: let
@@ -116,7 +116,7 @@ in {
           inherit currentHost;
           inherit (cfg) domain;
           fqdn = serverFqdn;
-          hasLocalProxy = netCfg.proxy.enable;
+          hasLocalProxy = netCfg.proxy.available;
         }) {
           glance = {
             inherit (cfg) access domain port subdomain;
@@ -130,7 +130,7 @@ in {
             inherit currentHost;
             inherit (cfg) domain;
             fqdn = cfg.domain;
-            hasLocalProxy = netCfg.proxy.enable;
+            hasLocalProxy = netCfg.proxy.available;
           }) {
           glance-apex = {
             inherit (cfg) access domain;

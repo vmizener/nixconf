@@ -1,0 +1,7 @@
+{{ $enabled := .JSON.Bool "enabled" }}
+<div class="flex justify-between items-center">
+  <span class="size-h4">Blocky Ad Blocking</span>
+  <span class="size-h4 {{ if $enabled }}color-positive{{ else }}color-negative{{ end }}">
+    {{ if $enabled }}Active{{ else }}Paused{{ end }}
+  </span>
+</div>

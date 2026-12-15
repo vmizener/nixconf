@@ -132,6 +132,12 @@ in {
               default = null;
               description = "Static LAN IPv4 address assigned to this host";
             };
+            vpnIpv4 = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "100.64.0.2";
+              description = "Static VPN/tailnet IPv4 address assigned to this host";
+            };
             prefixLength = lib.mkOption {
               type = lib.types.ints.between 1 32;
               default = 24;
@@ -213,6 +219,15 @@ in {
         siteNet.hosts
         |> builtins.filter (e: e.ipv4 != null)
         |> dns.duplicatesBy (e: e.ipv4);
+
+      vpnIpv4Collisions =
+        lib.mapAttrsToList (host: h: {
+          inherit host;
+          inherit (h) vpnIpv4;
+        })
+        siteNet.hosts
+        |> builtins.filter (e: e.vpnIpv4 != null)
+        |> dns.duplicatesBy (e: e.vpnIpv4);
 
       serviceCollisions =
         (siteServiceEntries ++ localServiceEntries)
@@ -307,6 +322,11 @@ in {
           message = "site.net.hosts: static IPv4 '${ip}' is assigned to multiple hosts: ${lib.concatMapStringsSep ", " (e: e.host) entries}";
         })
         ipv4Collisions
+        ++ lib.mapAttrsToList (ip: entries: {
+          assertion = false;
+          message = "site.net.hosts: static VPN IPv4 '${ip}' is assigned to multiple hosts: ${lib.concatMapStringsSep ", " (e: e.host) entries}";
+        })
+        vpnIpv4Collisions
         ++ lib.mapAttrsToList (key: entries: {
           assertion = false;
           message = "site.net.hosts: colliding service subdomain '${key}' declared by multiple services: ${lib.concatMapStringsSep ", " (e: e.source) entries}";

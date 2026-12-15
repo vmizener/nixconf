@@ -101,6 +101,7 @@ in {
       self.nixosModules."common/o11y"
       self.nixosModules."common/options"
       self.nixosModules."common/site/net"
+      self.nixosModules."common/site/portal"
       self.nixosModules."common/site/ssh"
       self.nixosModules."common/sops"
     ];

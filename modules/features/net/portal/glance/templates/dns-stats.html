@@ -1,0 +1,31 @@
+{{ $enabled := .JSON.Bool "enabled" }}
+{{ $q := .Subrequest "queries" }}
+{{ $b := .Subrequest "blocked" }}
+{{ $hasQ := and (eq $q.Response.StatusCode 200) ($q.JSON.Exists "data.result.0.value.1") }}
+{{ $hasB := and (eq $b.Response.StatusCode 200) ($b.JSON.Exists "data.result.0.value.1") }}
+<div class="flex justify-between text-center">
+  <div>
+    <div class="size-h3 {{ if $enabled }}color-positive{{ else }}color-negative{{ end }}">
+      {{ if $enabled }}Active{{ else }}Paused{{ end }}
+    </div>
+    <div class="size-h6">BLOCKING</div>
+  </div>
+  <div>
+    <div class="color-highlight size-h3">
+      {{ if $hasQ }}{{ $q.JSON.Float "data.result.0.value.1" | toInt | formatNumber }}{{ else }}—{{ end }}
+    </div>
+    <div class="size-h6">QUERIES (24H)</div>
+  </div>
+  <div>
+    <div class="color-highlight size-h3">
+      {{ if $hasB }}{{ $b.JSON.Float "data.result.0.value.1" | toInt | formatNumber }}{{ else }}—{{ end }}
+    </div>
+    <div class="size-h6">BLOCKED (24H)</div>
+  </div>
+  <div>
+    <div class="color-highlight size-h3">
+      {{ if and $hasQ $hasB (gt ($q.JSON.Float "data.result.0.value.1") 0.0) }}{{ mul (div ($b.JSON.Float "data.result.0.value.1") ($q.JSON.Float "data.result.0.value.1")) 100.0 | printf "%.1f" }}%{{ else }}—{{ end }}
+    </div>
+    <div class="size-h6">BLOCK RATE</div>
+  </div>
+</div>

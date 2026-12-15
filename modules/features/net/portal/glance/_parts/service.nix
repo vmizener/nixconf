@@ -1,7 +1,8 @@
-# Glance daemon configuration, service discovery, egress sandboxing, and config validation for `feat/net/glance`.
+# Glance daemon configuration, service discovery, egress sandboxing, and config validation for `feat/net/portal/glance`.
 {lib, ...} @ flake: let
-  moduleName = "feat/net/glance";
-  configLib = import ../_lib/config.nix {inherit lib;};
+  moduleName = "feat/net/portal/glance";
+  discoveryLib = import ../_lib/discovery.nix {inherit lib;};
+  settingsLib = import ../_lib/settings.nix {inherit lib;};
 
   extraServiceSubmodule = lib.types.submodule {
     options = {
@@ -66,7 +67,37 @@ in {
       includeDomains = lib.mkOption {
         type = lib.types.nullOr (lib.types.listOf lib.types.str);
         default = null;
-        description = "Optional list of `site.net.domains` keys whose services are advertised (`null` defaults to `[domain]`).";
+        description = "Optional list of `site.net.domains` keys whose services are advertised (`null` includes all declared domains).";
+      };
+      discoverRemoteProxies = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to also discover published services from other NixOS hosts in the flake that run a local reverse proxy.";
+      };
+      discoverRemoteHosts = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to automatically add remote NixOS hosts running a matching `common/site/portal` agent to the `server-stats` widget.";
+      };
+      remoteServerTimeout = lib.mkOption {
+        type = lib.types.str;
+        default = "3s";
+        description = "Timeout passed to remote `server-stats` entries.";
+      };
+      remoteServerTokens = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = {};
+        description = "Optional per-hostname secret file paths injected as `token` on discovered remote `server-stats` entries.";
+      };
+      extraServers = lib.mkOption {
+        type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
+        default = [];
+        description = "Additional raw `server-stats` server entries appended after discovered local and remote hosts.";
+      };
+      includeDnsStats = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to render a DNS blocking status widget when `common/o11y.dnsBlocker` is enabled.";
       };
       includeSearch = lib.mkOption {
         type = lib.types.bool;
@@ -90,7 +121,7 @@ in {
       };
       groupByCategory = lib.mkOption {
         type = lib.types.bool;
-        default = false;
+        default = true;
         description = "Whether to split discovered services into separate `monitor` widgets per `portal.category`.";
       };
       assetsDir = lib.mkOption {
@@ -130,9 +161,9 @@ in {
           description = "Restrict outbound connections from `glance.service` via kernel `nftables` UID filtering.";
         };
         allowDns = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-          description = "Whether to allow outbound loopback DNS (`:53`) for external widgets or DNS-named health checks.";
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
+          description = "Whether to allow outbound loopback DNS (`:53`) for external widgets or DNS-named health checks (`null` auto-enables when DNS-named checks or remote hosts exist).";
         };
         allowPrivate = lib.mkOption {
           type = lib.types.bool;
@@ -140,9 +171,9 @@ in {
           description = "Whether to allow outbound connections to private/LAN ranges beyond discovered service targets.";
         };
         internet = lib.mkOption {
-          type = lib.types.enum ["none" "restricted" "full"];
-          default = "none";
-          description = "Outbound public internet access policy for `glance.service`.";
+          type = lib.types.enum ["auto" "none" "restricted" "full"];
+          default = "auto";
+          description = "Outbound public internet access policy for `glance.service` (`\"auto\"` grants `:443` TCP when remote HTTPS probes target public DNS names).";
         };
         publicPorts = {
           tcp = lib.mkOption {
@@ -192,37 +223,80 @@ in {
   }: let
     cfg = config.mod.${moduleName};
     netCfg = config.mod."common/site/net";
+    o11Cfg = config.mod."common/o11y";
     flakeNet = flake.config.site.net;
+    nixosConfigs = flake.config.flake.nixosConfigurations or {};
+    currentHost = config.networking.hostName;
     package = pkgs.glance;
-    allowedDomains =
-      if cfg.includeDomains != null
-      then cfg.includeDomains
-      else lib.optional (cfg.domain != null) cfg.domain;
-    entries = configLib.collectDiscoveredEntries {
-      inherit allowedDomains flakeNet netCfg;
-      currentHost = config.networking.hostName;
+    entries = discoveryLib.collectDiscoveredEntries {
+      allowedDomains =
+        if cfg.includeDomains != null
+        then cfg.includeDomains
+        else [];
+      inherit currentHost flakeNet netCfg nixosConfigs;
+      inherit (cfg) discoverRemoteProxies;
     };
-    extraTargetEntries =
-      cfg.extraServices
-      |> builtins.filter (s: s.targetAddress != null)
-      |> map (s: {
-        address = s.targetAddress;
-        port = s.targetPort;
-        proto = "tcp";
-      });
+    remoteStats = lib.optionals (cfg.includeServerStats && cfg.discoverRemoteHosts) (
+      discoveryLib.collectRemoteServerStats {
+        inherit currentHost flakeNet nixosConfigs;
+        remoteTokens = cfg.remoteServerTokens;
+        timeout = cfg.remoteServerTimeout;
+      }
+    );
+    hasDnsStats = cfg.includeDnsStats && o11Cfg.dnsBlocker.available && o11Cfg.dnsBlocker.kind == "blocky";
+    needsPublicHttps = builtins.any (e: e.needsPublicHttps or false) entries;
+    resolvedAllowDns =
+      if cfg.egressSandbox.allowDns != null
+      then cfg.egressSandbox.allowDns
+      else
+        builtins.any (e: e.needsDns or false) entries
+        || builtins.any (r: r.needsDns or false) remoteStats;
+    resolvedInternet =
+      if cfg.egressSandbox.internet != "auto"
+      then cfg.egressSandbox.internet
+      else if needsPublicHttps
+      then "restricted"
+      else "none";
+    resolvedPublicPorts =
+      cfg.egressSandbox.publicPorts
+      // lib.optionalAttrs (cfg.egressSandbox.internet == "auto" && needsPublicHttps) {
+        tcp = lib.unique (cfg.egressSandbox.publicPorts.tcp ++ [443]);
+      };
   in {
-    mod."common/firewall".egress.glance = {
-      enable = cfg.egressSandbox.enable;
-      required = true;
-      inherit (cfg.egressSandbox) allowDns allowPrivate internet publicPorts;
-      allowedTargets =
-        (
-          entries
-          |> map (e: e.target)
-          |> builtins.filter (t: t != null)
-        )
-        ++ extraTargetEntries
-        ++ cfg.egressSandbox.extraAllowedTargets;
+    mod = {
+      "common/site/portal".providers.glance = {};
+      "common/firewall".egress.glance = {
+        enable = cfg.egressSandbox.enable;
+        required = true;
+        inherit (cfg.egressSandbox) allowPrivate;
+        allowDns = resolvedAllowDns;
+        internet = resolvedInternet;
+        publicPorts = resolvedPublicPorts;
+        allowedTargets = lib.unique (
+          (
+            (map (e: e.target) entries ++ map (r: r.target) remoteStats)
+            |> builtins.filter (t: t != null)
+          )
+          ++ lib.optional hasDnsStats {
+            inherit (o11Cfg.dnsBlocker) address port;
+            proto = "tcp";
+          }
+          ++ lib.optional (hasDnsStats && o11Cfg.prometheus.available && o11Cfg.prometheus.address != null && o11Cfg.prometheus.port != null) {
+            inherit (o11Cfg.prometheus) address port;
+            proto = "tcp";
+          }
+          ++ (
+            cfg.extraServices
+            |> builtins.filter (s: s.targetAddress != null)
+            |> map (s: {
+              address = s.targetAddress;
+              port = s.targetPort;
+              proto = "tcp";
+            })
+          )
+          ++ cfg.egressSandbox.extraAllowedTargets
+        );
+      };
     };
 
     services.glance = {
@@ -230,31 +304,36 @@ in {
       inherit package;
       openFirewall = false;
       environmentFile = lib.mkIf (cfg.environmentFile != null) cfg.environmentFile;
-      settings = configLib.buildSettings {
+      settings = settingsLib.buildSettings {
         inherit
           (cfg)
           assetsDir
           extraPages
+          extraServers
           extraServices
           extraSettings
           extraWidgets
           groupByCategory
           includeClock
+          includeDnsStats
           includeSearch
           includeServerStats
           listenAddress
           port
           searchEngine
+          tailnetWidget
           title
           ;
         inherit entries;
-        hostName = config.networking.hostName;
+        hostName = currentHost;
+        inherit (o11Cfg) dnsBlocker prometheus;
+        remoteServers = map (r: r.server) remoteStats;
       };
     };
 
     system.checks = let
       checkConfig = (pkgs.formats.yaml {}).generate "glance-check-config.yaml" (
-        configLib.sanitizeForCheck config.services.glance.settings
+        settingsLib.sanitizeForCheck config.services.glance.settings
       );
       checkScript = pkgs.replaceVars ../check-config.sh {
         GLANCE_BIN = lib.getExe package;

@@ -97,7 +97,7 @@ in {
       inherit currentHost;
       inherit (cfg) domain;
       fqdn = serverDomain;
-      hasLocalProxy = netCfg.proxy.enable;
+      hasLocalProxy = netCfg.proxy.available;
     };
     configJson = (pkgs.formats.json {}).generate "headscale-console-config.json" (
       {

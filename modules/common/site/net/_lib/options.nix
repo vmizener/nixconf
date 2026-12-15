@@ -9,7 +9,7 @@
       {
         type = lib.types.bool;
         default = defaultShow;
-        description = "Whether portal/dashboard features (e.g. `feat/net/glance`) advertise this service";
+        description = "Whether portal/dashboard features (e.g. `feat/net/portal/glance`) advertise this service";
       }
       // lib.optionalAttrs (defaultShowText != null) {
         defaultText = defaultShowText;

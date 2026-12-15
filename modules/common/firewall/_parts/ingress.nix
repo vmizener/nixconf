@@ -32,7 +32,7 @@
         type = lib.types.enum ["open" "closed" "assert"];
         default = "open";
         description = ''
-          Fallback behavior when no `common/firewall` provider is active (`enable == false`):
+          Fallback behavior when no `common/firewall` provider is active (`available == false`):
           - `"open"`: Fall back to global `networking.firewall.allowed*Ports`.
           - `"closed"`: Leave ports closed in `networking.firewall`.
           - `"assert"`: Fail NixOS evaluation unless a firewall provider is imported.
@@ -63,7 +63,7 @@ in {
   in {
     # Graceful fallback when no provider (e.g. `feat/system/firewall`) is imported:
     # map `"public"` and `withoutProvider = "open"` rules onto upstream `networking.firewall`.
-    networking.firewall = lib.mkIf (!cfg.enable) {
+    networking.firewall = lib.mkIf (!cfg.available) {
       allowedTCPPorts = lib.unique (lib.concatMap (r: r.tcp) fallbackIngress);
       allowedUDPPorts = lib.unique (lib.concatMap (r: r.udp) fallbackIngress);
       allowedTCPPortRanges = lib.concatMap (r: r.tcpRanges) fallbackIngress;
@@ -87,7 +87,7 @@ in {
           message = ''mod."${moduleName}".ingress.${rName}: port range `from` must be <= `to`.'';
         }
         {
-          assertion = cfg.enable || rCfg.withoutProvider != "assert";
+          assertion = cfg.available || rCfg.withoutProvider != "assert";
           message = ''mod."${moduleName}".ingress.${rName}: requires an active firewall provider (e.g. flake.nixosModules."feat/system/firewall") to enforce zone-restricted access (${lib.concatStringsSep ", " rCfg.zones}).'';
         }
       ])

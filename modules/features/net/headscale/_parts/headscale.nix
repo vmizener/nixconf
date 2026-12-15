@@ -169,12 +169,19 @@ in {
           inherit currentHost;
           inherit (cfg) domain;
           fqdn = serverDomain;
-          hasLocalProxy = netCfg.proxy.enable;
+          hasLocalProxy = netCfg.proxy.available;
         }) {
           headscale = {
             inherit (cfg) access domain port subdomain;
             auth = "none";
-            portal.show = false;
+            portal = {
+              show = lib.mkDefault false;
+              title = "Headscale";
+              description = "Tailnet coordination server";
+              category = "Networking";
+              icon = "sh:headscale";
+              healthPath = "/health";
+            };
           };
         };
     };

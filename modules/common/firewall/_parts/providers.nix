@@ -28,7 +28,7 @@ in {
         default = {};
         description = "Registered host firewall providers (at most one may be enabled per host).";
       };
-      enable = lib.mkOption {
+      available = lib.mkOption {
         type = lib.types.bool;
         default = validate.activeProviders cfg.providers != [];
         defaultText = lib.literalExpression "activeProviders != []";

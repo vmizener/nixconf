@@ -111,7 +111,7 @@ in {
           invalidUnits = builtins.filter (u: builtins.match "^.+\\.service$" u == null) eCfg.systemdUnits;
           validUnits = builtins.filter (u: builtins.match "^.+\\.service$" u != null) eCfg.systemdUnits;
           missingUnits =
-            if cfg.enable && !config.boot.isContainer
+            if cfg.available && !config.boot.isContainer
             then
               builtins.filter (u: let
                 svc = config.systemd.services.${lib.removeSuffix ".service" u} or {};
@@ -124,7 +124,7 @@ in {
             builtins.filter (t: !(validate.isValidTargetAddress t.address)) eCfg.allowedTargets;
         in [
           {
-            assertion = !eCfg.required || cfg.enable;
+            assertion = !eCfg.required || cfg.available;
             message = ''mod."${moduleName}".egress.${eName}: egress sandbox requires an active firewall provider (e.g. flake.nixosModules."feat/system/firewall").'';
           }
           {

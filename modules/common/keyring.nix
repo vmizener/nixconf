@@ -34,7 +34,7 @@ Exposes:
           readOnly = true;
           description = "Identifier key of this keyring provider.";
         };
-        portal = lib.mkOption {
+        xdgPortal = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
           example = "gnome-keyring";
@@ -48,7 +48,7 @@ Exposes:
       default = {};
       description = "Registered SecretService (`org.freedesktop.secrets`) keyring providers (at most one may be enabled per target).";
     };
-    enable = lib.mkOption {
+    available = lib.mkOption {
       type = lib.types.bool;
       default = activeProviders cfg.providers != [];
       defaultText = lib.literalExpression "activeProviders != []";
@@ -67,15 +67,15 @@ Exposes:
       readOnly = true;
       description = "Identifier of the active keyring provider (or `null` if none is enabled).";
     };
-    portal = lib.mkOption {
+    xdgPortal = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = let
         active = activeProviders cfg.providers;
       in
         if active == []
         then null
-        else (builtins.head active).portal;
-      defaultText = lib.literalExpression "activeProvider.portal or null";
+        else (builtins.head active).xdgPortal;
+      defaultText = lib.literalExpression "activeProvider.xdgPortal or null";
       readOnly = true;
       description = "XDG `Secret` portal backend name of the active keyring provider (or `null` if unset).";
     };
@@ -117,8 +117,8 @@ in {
     mod.meta.imported = [moduleName];
     assertions = mkAssertions cfg;
 
-    xdg.portal.config.common = lib.optionalAttrs (cfg.portal != null) {
-      "org.freedesktop.impl.portal.Secret" = lib.mkDefault cfg.portal;
+    xdg.portal.config.common = lib.optionalAttrs (cfg.xdgPortal != null) {
+      "org.freedesktop.impl.portal.Secret" = lib.mkDefault cfg.xdgPortal;
     };
   };
 
@@ -139,7 +139,7 @@ in {
           osConfig.mod.${moduleName}.providers
           |> lib.filterAttrs (_: p: p.enable)
           |> builtins.mapAttrs (_: p: {
-            portal = mkOsDefault p.portal;
+            xdgPortal = mkOsDefault p.xdgPortal;
           });
       };
 

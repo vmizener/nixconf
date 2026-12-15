@@ -104,7 +104,10 @@ in {
                 domain = d;
                 auth = "none";
                 portal = {
-                  title = "Authelia";
+                  title =
+                    if builtins.length ssoDomains > 1
+                    then "Authelia (${d})"
+                    else "Authelia";
                   description = "SSO & 2FA portal";
                   category = "Security";
                   icon = "sh:authelia";

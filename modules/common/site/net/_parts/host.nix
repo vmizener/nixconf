@@ -27,10 +27,18 @@ in {
       };
 
       proxy = {
-        enable = lib.mkOption {
+        available = lib.mkOption {
           type = lib.types.bool;
           default = false;
           description = "Whether a local reverse proxy (e.g. `feat/net/caddy`) is active on this host to serve `mod.\"common/site/net\".services`.";
+        };
+      };
+
+      vpn = {
+        available = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Whether a local VPN/Tailscale client daemon is active on this host.";
         };
       };
 
@@ -224,7 +232,7 @@ in {
     assertions =
       [
         {
-          assertion = netCfg.services == {} || siteNet.proxyHost == hostName || netCfg.proxy.enable;
+          assertion = netCfg.services == {} || siteNet.proxyHost == hostName || netCfg.proxy.available;
           message = "mod.\"common/site/net\".services is non-empty on '${hostName}', which has no local reverse proxy and is not site.net.proxyHost ('${toString siteNet.proxyHost}'); import a reverse proxy (e.g. `feat/net/caddy`) or declare remote services under site.net.hosts.${hostName}.services instead.";
         }
         {

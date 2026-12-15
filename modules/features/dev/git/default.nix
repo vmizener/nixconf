@@ -46,7 +46,7 @@ in {
           untrackedCache = true;
         };
         credential.helper =
-          if config.mod."common/keyring".enable
+          if config.mod."common/keyring".available
           then "${pkgs.gitFull}/bin/git-credential-libsecret"
           else "cache";
         mergetool.prompt = false;

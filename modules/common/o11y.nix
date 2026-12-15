@@ -51,7 +51,7 @@ in {
         description = "Prometheus scrape targets published by host features, keyed by job name.";
       };
       prometheus = {
-        enable = lib.mkOption {
+        available = lib.mkOption {
           type = lib.types.bool;
           default = false;
           description = "Whether a local Prometheus instance is enabled on this host.";
@@ -77,6 +77,30 @@ in {
         default = {};
         description = "Grafana dashboard JSON files published by feature modules, keyed by dashboard filename stem.";
       };
+      dnsBlocker = {
+        available = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Whether a local DNS blocker HTTP status API (e.g. Blocky) is active on this host.";
+        };
+        kind = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          example = "blocky";
+          description = "DNS blocker implementation identifier (e.g. `\"blocky\"`).";
+        };
+        address = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          example = "127.0.0.1";
+          description = "Loopback or host address serving the DNS blocker HTTP API.";
+        };
+        port = lib.mkOption {
+          type = lib.types.nullOr lib.types.port;
+          default = null;
+          description = "TCP port serving the DNS blocker HTTP API.";
+        };
+      };
     };
   };
 
@@ -85,9 +109,14 @@ in {
   in {
     mod.meta.imported = [moduleName];
 
-    assertions = lib.optional cfg.prometheus.enable {
-      assertion = cfg.prometheus.address != null && cfg.prometheus.port != null && cfg.prometheus.url != null;
-      message = "mod.\"${moduleName}\".prometheus.enable requires `address`, `port`, and `url` to be set.";
-    };
+    assertions =
+      lib.optional cfg.prometheus.available {
+        assertion = cfg.prometheus.address != null && cfg.prometheus.port != null && cfg.prometheus.url != null;
+        message = "mod.\"${moduleName}\".prometheus.available requires `address`, `port`, and `url` to be set.";
+      }
+      ++ lib.optional cfg.dnsBlocker.available {
+        assertion = cfg.dnsBlocker.address != null && cfg.dnsBlocker.port != null;
+        message = "mod.\"${moduleName}\".dnsBlocker.available requires `address` and `port` to be set.";
+      };
   };
 }

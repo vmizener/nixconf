@@ -23,7 +23,7 @@ in {
   }: {
     mod = {
       meta.imported = [moduleName];
-      "common/keyring".providers.gnome-keyring.portal = "gnome-keyring";
+      "common/keyring".providers.gnome-keyring.xdgPortal = "gnome-keyring";
     };
     services.gnome.gnome-keyring.enable = true;
     environment.systemPackages = [pkgs.libsecret];

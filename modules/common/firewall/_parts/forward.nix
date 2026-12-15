@@ -56,7 +56,7 @@ in {
     assertions =
       [
         {
-          assertion = !cfg.forward.enable || cfg.enable;
+          assertion = !cfg.forward.enable || cfg.available;
           message = ''mod."${moduleName}".forward.enable = true requires an active firewall provider (e.g. flake.nixosModules."feat/system/firewall").'';
         }
       ]

@@ -111,7 +111,7 @@ in {
           portal = {
             enable = lib.mkDefault true;
             extraPortals = [pkgs.xdg-desktop-portal-gtk];
-            config.niri = mkNiriPortalConfig config.mod."common/keyring".portal;
+            config.niri = mkNiriPortalConfig config.mod."common/keyring".xdgPortal;
             xdgOpenUsePortal = lib.mkDefault true;
           };
         };
@@ -154,7 +154,7 @@ in {
       services.gnome.gnome-keyring.enable = lib.mkIf (keyring.provider != "gnome-keyring") (lib.mkForce false);
       xdg.portal = {
         extraPortals = [pkgs.xdg-desktop-portal-gtk];
-        config.niri = mkNiriPortalConfig keyring.portal;
+        config.niri = mkNiriPortalConfig keyring.xdgPortal;
       };
       environment = {
         sessionVariables.NIXOS_OZONE_WL = "1";
