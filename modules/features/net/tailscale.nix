@@ -21,10 +21,16 @@ in {
         default = "client";
         description = ''
           Routing role for this Tailscale node:
-          - `"client"`: Standard peer accepting advertised subnet routes.
-          - `"router"`: Subnet router enabling kernel IP forwarding (does not accept peer routes).
-          - `"both"`: Both advertises and accepts routes.
+          - `"client"`: Standard peer (accepts advertised subnet routes by default unless `acceptRoutes = false`).
+          - `"router"`: Subnet router enabling kernel IP forwarding (does not accept peer routes by default).
+          - `"both"`: Both advertises and accepts routes by default.
         '';
+      };
+      acceptRoutes = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        defaultText = lib.literalExpression ''role != "router"'';
+        description = "Whether to accept subnet routes advertised by other Tailscale peers (`--accept-routes`). Defaults to `false` when `role == \"router\"` and `true` otherwise; set to `false` on LAN-resident Linux hosts physically on an advertised subnet to avoid overriding direct LAN routes in table 52.";
       };
       advertiseRoutes = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -58,13 +64,16 @@ in {
     cfg = config.mod.${moduleName};
     loginServer = flake.config.site.net.vpnUrl;
     isRouter = cfg.role == "router" || cfg.role == "both";
-    acceptRoutes = cfg.role != "router";
     routingFeatures =
-      if cfg.role == "router"
+      if isRouter && cfg.acceptRoutes
+      then "both"
+      else if isRouter
       then "server"
-      else cfg.role;
+      else if cfg.acceptRoutes
+      then "client"
+      else "none";
     routesArg = "--advertise-routes=${lib.concatStringsSep "," cfg.advertiseRoutes}";
-    acceptRoutesArg = "--accept-routes=${lib.boolToString acceptRoutes}";
+    acceptRoutesArg = "--accept-routes=${lib.boolToString cfg.acceptRoutes}";
     sshArg = "--ssh=${lib.boolToString cfg.enableSsh}";
   in {
     assertions = [
@@ -76,6 +85,7 @@ in {
 
     mod = {
       meta.imported = [moduleName];
+      ${moduleName}.acceptRoutes = lib.mkDefault (cfg.role != "router");
       "common/site/net" = {
         vpn.available = true;
         # Allow authenticated tailnet nodes to pass LAN CIDR guards for `access = "lan"` services
