@@ -22,6 +22,20 @@
       default = {};
       description = "Home-manager configurations";
     };
+
+    # Automatically merge nixOnDroidModules, similar to homeModules
+    nixOnDroidModules = lib.mkOption {
+      type = lib.types.lazyAttrsOf lib.types.deferredModule;
+      default = {};
+      description = "Nix-on-Droid modules";
+    };
+
+    # Automatically merge nixOnDroidConfigurations, similar to homeConfigurations
+    nixOnDroidConfigurations = lib.mkOption {
+      type = lib.types.lazyAttrsOf lib.types.raw;
+      default = {};
+      description = "Nix-on-Droid configurations";
+    };
   };
 
   config = {
