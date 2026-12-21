@@ -13,7 +13,7 @@ Exposes:
   moduleName = "feat/media/playback/ani-cli";
 
   pkgName = "ani-cli-rs";
-  version = "0.12.0";
+  version = "0.12.1";
 
   mkPkg = {
     fetchFromGitHub,
@@ -26,9 +26,9 @@ Exposes:
         owner = "vorlie";
         repo = pkgName;
         tag = version;
-        hash = "sha256-81zh03YSDlx7r0L8y4PFmnA94DqH/NCShWnDuKlRpLk=";
+        hash = "sha256-zjo2BMG+lHAxKAKFwjnUHa3KZvVc1KrxiW/uj1tFuNY=";
       };
-      cargoHash = "sha256-GomS89AOkoauHrFAHIY+Ozz4R58S6VShjFyxAi1Sf+E=";
+      cargoHash = "sha256-Ut1FQlUawhDWox7SO8buc5dkAYN9Ab4Mpwh0AnagfLI=";
       doCheck = false; # package fails its own checks for some reason?
     };
 in {
