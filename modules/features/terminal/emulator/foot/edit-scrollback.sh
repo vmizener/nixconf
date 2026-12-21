@@ -12,17 +12,17 @@ cat >"$f"
 
 case "${editor_cmd[0]##*/}" in
 nvim | vim)
-  "$foot_bin" "${editor_cmd[@]}" -u NONE "$f" \
-    -c 'set nonumber nolist showtabline=0 foldcolumn=0 virtualedit=block' \
-    -c 'autocmd VimEnter * normal G' \
-    -c 'map q :qa!<CR>' \
-    -c 'map i <NOP>' \
-    -c 'map I <NOP>' \
-    -c 'map a <NOP>' \
-    -c 'map A <NOP>' \
-    -c 'set clipboard+=unnamedplus'
-  ;;
+	"$foot_bin" "${editor_cmd[@]}" -u NONE "$f" \
+		-c 'set nonumber nolist showtabline=0 foldcolumn=0 virtualedit=block' \
+		-c 'autocmd VimEnter * normal G' \
+		-c 'map q :qa!<CR>' \
+		-c 'map i <NOP>' \
+		-c 'map I <NOP>' \
+		-c 'map a <NOP>' \
+		-c 'map A <NOP>' \
+		-c 'set clipboard+=unnamedplus'
+	;;
 *)
-  "$foot_bin" "${editor_cmd[@]}" "$f"
-  ;;
+	"$foot_bin" "${editor_cmd[@]}" "$f"
+	;;
 esac

@@ -82,7 +82,10 @@ in {
     options.mod.${moduleName} = mkThemeOptions null;
   };
 
-  flake.homeModules."common/options" = {osConfig ? null, ...}: {
+  flake.homeModules."common/options" = {
+    osConfig ? null,
+    ...
+  }: {
     options.mod.${moduleName} = mkThemeOptions (
       if osConfig != null && osConfig.mod.meta.has moduleName
       then osConfig.mod.${moduleName}

@@ -14,9 +14,9 @@ mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$TMPDIR/log"
 sed "s|${log_dir}|${TMPDIR}/log|g" "$config_file" >"$TMPDIR/Caddyfile"
 
 if [[ $mode == "adapt" ]]; then
-  "$caddy_bin" adapt --adapter caddyfile --config "$TMPDIR/Caddyfile" >/dev/null
+	"$caddy_bin" adapt --adapter caddyfile --config "$TMPDIR/Caddyfile" >/dev/null
 else
-  "$caddy_bin" validate --adapter caddyfile --config "$TMPDIR/Caddyfile"
+	"$caddy_bin" validate --adapter caddyfile --config "$TMPDIR/Caddyfile"
 fi
 
 touch "$out_path"

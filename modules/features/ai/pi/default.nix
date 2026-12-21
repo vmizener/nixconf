@@ -99,18 +99,19 @@ in {
           defaultModel = cfg.defaultModel;
         };
       models = lib.mkIf hasProviders {
-        providers = lib.mapAttrs (_: p:
-          {
-            inherit (p) api baseUrl;
-            models = map (id: {inherit id;}) p.models;
-          }
-          // lib.optionalAttrs (p.apiKey != null) {
-            inherit (p) apiKey;
-          }
-          // lib.optionalAttrs (p.compat != {}) {
-            inherit (p) compat;
-          })
-        activeProviders;
+        providers =
+          lib.mapAttrs (_: p:
+            {
+              inherit (p) api baseUrl;
+              models = map (id: {inherit id;}) p.models;
+            }
+            // lib.optionalAttrs (p.apiKey != null) {
+              inherit (p) apiKey;
+            }
+            // lib.optionalAttrs (p.compat != {}) {
+              inherit (p) compat;
+            })
+          activeProviders;
       };
       context = builtins.readFile ./context.md;
     };

@@ -46,7 +46,10 @@ in {
     options.mod.${moduleName} = mkSystoolsOptions null;
   };
 
-  flake.homeModules."common/options" = {osConfig ? null, ...}: let
+  flake.homeModules."common/options" = {
+    osConfig ? null,
+    ...
+  }: let
     osSystools =
       if osConfig != null && osConfig.mod.meta.has moduleName
       then osConfig.mod.${moduleName}

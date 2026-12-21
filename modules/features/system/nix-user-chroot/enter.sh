@@ -9,8 +9,8 @@ export HOME="$home_dir"
 cd "$HOME" || exit 1
 echo "home: $HOME"
 if [[ $# -eq 0 ]]; then
-  read -r -a shell_args <<<"$default_shell"
-  set -- "${shell_args[@]}"
+	read -r -a shell_args <<<"$default_shell"
+	set -- "${shell_args[@]}"
 fi
 
 # shellcheck disable=SC2016

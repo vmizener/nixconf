@@ -91,17 +91,18 @@ in {
             helpers
             |> lib.mapAttrsToList (cat: _: "${cat}=custom-${cat}")
             |> lib.concatLines;
-          xdg.dataFile = lib.mapAttrs' (cat: h:
-            lib.nameValuePair "xfce4/helpers/custom-${cat}.desktop" {
-              source = pkgs.replaceVars ../helper.desktop {
-                CATEGORY = cat;
-                COMMANDS = h.cmd;
-                COMMANDS_WITH_PARAMETER = h.cmdWithParam;
-                ICON = h.icon;
-                NAME = h.label;
-              };
-            })
-          helpers;
+          xdg.dataFile =
+            lib.mapAttrs' (cat: h:
+              lib.nameValuePair "xfce4/helpers/custom-${cat}.desktop" {
+                source = pkgs.replaceVars ../helper.desktop {
+                  CATEGORY = cat;
+                  COMMANDS = h.cmd;
+                  COMMANDS_WITH_PARAMETER = h.cmdWithParam;
+                  ICON = h.icon;
+                  NAME = h.label;
+                };
+              })
+            helpers;
         })
 
       (lib.mkIf (termCmd != null) {

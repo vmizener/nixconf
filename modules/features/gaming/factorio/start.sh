@@ -9,5 +9,5 @@ readarray -t start_args <"$start_args_file"
 rcon_pw="$("$tr_bin" -d '\r\n' <"$CREDENTIALS_DIRECTORY/rcon-password")"
 
 exec "${start_args[@]}" \
-  "--rcon-bind=$rcon_bind" \
-  "--rcon-password=$rcon_pw"
+	"--rcon-bind=$rcon_bind" \
+	"--rcon-password=$rcon_pw"

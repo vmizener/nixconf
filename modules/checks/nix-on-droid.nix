@@ -13,8 +13,8 @@
       )
       |> lib.mapAttrs' (
         name: nodConf:
-        # `nodConf.activationPackage` references nix-on-droid's hardcoded prebuilt proot store path
-        # (requiring `--impure`), so check the embedded Home-Manager activationPackage purely.
+          # `nodConf.activationPackage` references nix-on-droid's hardcoded prebuilt proot store path
+          # (requiring `--impure`), so check the embedded Home-Manager activationPackage purely.
           lib.nameValuePair "nod:${name}" nodConf.config.home-manager.config.home.activationPackage
       );
   };

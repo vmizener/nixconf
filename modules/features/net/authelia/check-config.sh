@@ -33,9 +33,9 @@ users:
 EOF
 
 sed \
-  -e "s|${creds_dir}|${TMPDIR}/creds|g" \
-  -e "s|${state_dir}|${TMPDIR}/state|g" \
-  "$config_file" >"$TMPDIR/config.yml"
+	-e "s|${creds_dir}|${TMPDIR}/creds|g" \
+	-e "s|${state_dir}|${TMPDIR}/state|g" \
+	"$config_file" >"$TMPDIR/config.yml"
 
 export CREDENTIALS_DIRECTORY="$TMPDIR/creds"
 export AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE="$TMPDIR/creds/jwt"
@@ -44,9 +44,9 @@ export AUTHELIA_SESSION_SECRET_FILE="$TMPDIR/creds/session"
 
 config_arg="$TMPDIR/config.yml"
 if [[ $enable_oidc == "true" ]]; then
-  export X_AUTHELIA_CONFIG_FILTERS="template"
-  export AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE="$TMPDIR/creds/hmac"
-  config_arg="${config_arg},${oidc_jwks_file}"
+	export X_AUTHELIA_CONFIG_FILTERS="template"
+	export AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE="$TMPDIR/creds/hmac"
+	config_arg="${config_arg},${oidc_jwks_file}"
 fi
 
 "$authelia_bin" validate-config --config "$config_arg"

@@ -47,49 +47,6 @@ in {
     flakeNet = flake.config.site.net;
     # Only delegate Headplane login to `Remote-*` headers when Caddy enforces Authelia `forward_auth`.
     useProxyAuth = netCfg.forwardAuth.enable;
-
-    # Nixpkgs' `services.headplane` option schema (0.7.0) does not yet expose `server.proxy_auth`,
-    # so mirror upstream's null/{}/agent pruning and inject `proxy_auth` into `/etc/headplane/config.yaml`.
-    headplaneConfigFile = let
-      rawSettings = config.services.headplane.settings;
-      agentSettings = rawSettings.integration.agent;
-      prunedSettings =
-        lib.converge (
-          lib.filterAttrsRecursive (
-            _: v:
-              !builtins.elem v [
-                {}
-                null
-              ]
-          )
-        ) (
-          rawSettings
-          // {
-            integration =
-              rawSettings.integration
-              // {
-                agent =
-                  if agentSettings == null || !agentSettings.enabled
-                  then null
-                  else agentSettings;
-              };
-          }
-        );
-      withProxyAuth = lib.recursiveUpdate prunedSettings {
-        server.proxy_auth = {
-          enabled = true;
-          user_header = "Remote-User";
-          email_header = "Remote-Email";
-          name_header = "Remote-Name";
-          # Only accept identity headers over loopback from the local Caddy reverse proxy.
-          allowed_cidrs = [
-            "127.0.0.1/32"
-            "::1/128"
-          ];
-        };
-      };
-    in
-      (pkgs.formats.yaml {}).generate "headplane-config.yaml" withProxyAuth;
   in {
     config = lib.mkIf cfg.webUi.enable {
       assertions = flakeNet.lib.domainAssertions {
@@ -127,6 +84,17 @@ in {
             cookie_secret_path = webUiCookieSecretPath;
             cookie_secure = true;
             cookie_max_age = 30 * 24 * 3600;
+            proxy_auth = lib.mkIf useProxyAuth {
+              enabled = true;
+              user_header = "Remote-User";
+              email_header = "Remote-Email";
+              name_header = "Remote-Name";
+              # Only accept identity headers over loopback from the local Caddy reverse proxy.
+              allowed_cidrs = [
+                "127.0.0.1/32"
+                "::1/128"
+              ];
+            };
           };
           headscale = {
             url = "http://127.0.0.1:${toString cfg.port}";
@@ -142,12 +110,9 @@ in {
         };
       };
 
-      environment.etc."headplane/config.yaml".source = lib.mkIf useProxyAuth (lib.mkForce headplaneConfigFile);
-
       systemd = {
         services = {
           headplane = {
-            restartTriggers = lib.optional useProxyAuth headplaneConfigFile;
             serviceConfig.ExecStartPre = [
               "${pkgs.runtimeShell} ${pkgs.replaceVars ../ensure-cookie-secret.sh {
                 COOKIE_SECRET_PATH = webUiCookieSecretPath;
