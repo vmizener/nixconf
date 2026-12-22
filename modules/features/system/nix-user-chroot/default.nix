@@ -72,7 +72,25 @@ in {
     home = {
       homeDirectory = lib.mkDefault "${cfg.nixDir}/home";
       packages =
-        [pkgs.nettools]
+        [
+          pkgs.nettools
+          # In nix-user-chroot's user namespace, host root (UID 0) is unmapped (nobody),
+          # causing OpenSSH to reject /etc/ssh/ssh_config.d/* includes. Wrap client
+          # entrypoints with `-F` so they skip /etc/ssh/ssh_config.
+          (lib.hiPrio (pkgs.symlinkJoin {
+            name = "openssh-nix-user-chroot";
+            paths = [pkgs.openssh];
+            postBuild =
+              ["ssh" "scp" "sftp"]
+              |> lib.concatMapStringsSep "\n" (bin: ''
+                rm "$out/bin/${bin}"
+                install -Dm755 "${pkgs.replaceVars ./ssh-wrapper.sh {
+                  TARGET_BIN = lib.getExe' pkgs.openssh bin;
+                }}" "$out/bin/${bin}"
+                patchShebangs "$out/bin/${bin}"
+              '');
+          }))
+        ]
         # Home-Manager's `nix.package` doesn't install `nix` into `home.packages`,
         # and `chroot-init.sh` removes the bootstrap `nix-env` install after activation.
         ++ lib.optional (config.nix.package != null) config.nix.package;
