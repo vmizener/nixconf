@@ -71,9 +71,11 @@ in {
 
     home = {
       homeDirectory = lib.mkDefault "${cfg.nixDir}/home";
-      packages = with pkgs; [
-        nettools
-      ];
+      packages =
+        [pkgs.nettools]
+        # Home-Manager's `nix.package` doesn't install `nix` into `home.packages`,
+        # and `chroot-init.sh` removes the bootstrap `nix-env` install after activation.
+        ++ lib.optional (config.nix.package != null) config.nix.package;
       activation.setupNixUserChroot = let
         enterScript = pkgs.replaceVars ./enter.sh {
           HOME_DIR = config.home.homeDirectory;
